@@ -70,7 +70,7 @@ describe("alur latihan C01/C03 + skor", () => {
     expect(dup.duplicate).toBe(true);
     const check = checkPractice(db, userId, attemptId, 0);
     expect([0, 5]).toContain(check.earnedPoints);
-    const after = getItem(db, userId, attemptId, 0);
+    const after = getItem(db, userId, attemptId, 0) as { correctOptionId?: string };
     expect(after.correctOptionId).toBeTruthy();
     expect(() =>
       saveResponse(db, userId, attemptId, 0, { optionId: "b", expectedRevision: 1, requestId: "it-req-2" }),

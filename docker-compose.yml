@@ -1,0 +1,18 @@
+services:
+  app:
+    build: .
+    image: lolos45:local
+    container_name: lolos45-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_PATH: /data/lolos45.sqlite
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - lolos45-data:/data
+volumes:
+  lolos45-data:
+    name: lolos45-data

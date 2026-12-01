@@ -20,6 +20,7 @@ export default function AdminBankPage() {
       setQuality(await api<Quality>("/admin/bank-quality"));
     } catch (e) { setError(e instanceof ApiError ? e.message : "Gagal memuat"); }
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- load membaca status terbaru
   useEffect(() => { load(); }, [status]);
 
   async function review(id: string, verdict: string) {

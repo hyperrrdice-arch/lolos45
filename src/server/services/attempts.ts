@@ -1,5 +1,4 @@
 import type Database from "better-sqlite3";
-import { getDb } from "../db/db";
 import { newId } from "../auth/password";
 import { loadQuestion, listApprovedIds } from "./questions";
 import { PROFILE_GENERAL, type ThresholdKind } from "@/domain/exam/profile";

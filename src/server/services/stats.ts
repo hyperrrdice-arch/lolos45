@@ -30,7 +30,6 @@ export function topicStats(d: Database.Database, userId: string) {
   const today = localDateString();
   const firstByFamily = new Map<string, (typeof rows)[number]>();
   for (const r of rows) if (!firstByFamily.has(r.family_id)) firstByFamily.set(r.family_id, r);
-  const repeatRows = rows.filter((r) => firstByFamily.get(r.family_id) !== r);
 
   const perTopic = new Map<string, { encounters: Encounter[]; medianSeconds: number | null; lastTested: string | null }>();
   for (const t of TOPICS) perTopic.set(t.id, { encounters: [], medianSeconds: null, lastTested: null });

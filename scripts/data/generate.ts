@@ -45,7 +45,7 @@ const gens: { topicId: string; count: number; make: (rng: () => number, idx: num
   {
     topicId: "tiu.perbandingan",
     count: 12,
-    make: (rng, idx) => {
+    make: (rng) => {
       const a = 2 + Math.floor(rng() * 6);
       const b = a + 1 + Math.floor(rng() * 6);
       const k = 2 + Math.floor(rng() * 7);
@@ -219,7 +219,6 @@ const gens: { topicId: string; count: number; make: (rng: () => number, idx: num
       ];
       const names = nameSets[idx % nameSets.length];
       const perm = seededShuffle(names, hashSeed(`analitis-${idx}`));
-      const posOf = (n: string) => perm.indexOf(n);
       const constraints: string[] = [];
       // Rantai penuh menjamin urutan unik (diverifikasi enumerasi di bawah).
       const chain: [string, string][] = [

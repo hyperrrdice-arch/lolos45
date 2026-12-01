@@ -1,10 +1,10 @@
 # Laporan Kualitas Bank Soal
 
-Dibangkitkan: 2026-12-01T07:27:08.950Z · Aturan: KepmenPANRB 674/2026
+Dibangkitkan: 2026-12-01T07:50:44.588Z · Aturan: KepmenPANRB 674/2026
 
 ## Ringkasan terukur
 
-- Total approved: **197** soal · Famili: 197 · Status lain: {"approved":197}
+- Total approved: **197** soal · Famili: 1221 · Status lain: {"approved":197,"needs_review":1024}
 - Per seksi (learning/holdout): TIU 93/29 · TKP 45/0 · TWK 30/0
 - Kebocoran holdout (famili lintas split): **0**
 - Konflik kunci belum terselesaikan: **0** · Lisensi tidak dikenal: **0**

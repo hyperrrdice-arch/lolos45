@@ -12,7 +12,7 @@ Aturan: status hanya `not_started` / `in_progress` / `blocked` / `done`. Tidak a
 | M2 CAT and baseline | done | Diagnostik 110 (30/35/45) dari bank belajar terverifikasi via smoke HTTP; CAT fresh menolak dengan defisit eksplisit sampai holdout cukup (perilaku sesuai PRD §4.4/C07). |
 | M3 Adaptive coach | done | Mastery v1, prioritas topik + reason code, jadwal review [1,3,7,14,30], planner 45 hari deterministik — teruji unit. |
 | M4 LLM and knowledge | done (jalur lokal) | Adapter OpenAI-compatible + RAG FTS5 + fallback lokal terverifikasi via smoke (tutor mengutip chunk aturan resmi). Smoke provider nyata: belum (menunggu kredensial pemilik). |
-| M5 Content scale-up | in_progress | Bank approved terukur **197 soal** (learning TWK 30/TIU 93/TKP 45; holdout TIU 29). Target learning beta 330 belum tercapai; target penuh 1.430 jauh belum tercapai. Holdout TWK/TKP = 0 → CAT fresh belum bisa jalan. JalurASN `blocked` (B1). |
+| M5 Content scale-up | in_progress | Bank approved terukur **197 soal** (learning TWK 30/TIU 93/TKP 45; holdout TIU 29). JalurASN selesai diaudit | M5 Content scale-up | in_progress | Bank approved terukur **197 soal** (learning TWK 30/TIU 93/TKP 45; holdout TIU 29). Target learning beta 330 belum tercapai; target penuh 1.430 jauh belum tercapai. Holdout TWK/TKP = 0 → CAT fresh belum bisa jalan. JalurASN `blocked` (B1). | diimpor: 1.024 soal `needs_review` menunggu review substantif. Target learning beta 330 (approved) belum tercapai; holdout TWK/TKP approved = 0 → CAT fresh belum bisa jalan. |
 | M6 Release | in_progress | Build produksi lulus, backup/restore terverifikasi, Docker/compose/CI ditulis. Belum: build image Docker (host tak punya Docker), E2E Playwright (unduh browser butuh persetujuan — timeout), screenshot, deploy publik (menunggu keputusan & kredensial pemilik). |
 
 **Tingkat rilis saat ini: `learning_beta`** (bukan `full_45_day_ready`).
@@ -42,7 +42,10 @@ Aturan: status hanya `not_started` / `in_progress` / `blocked` / `done`. Tidak a
 
 ## Blocker
 
-### B1 — Ingestion JalurASN terblokir flag keamanan runtime (2026-12-01)
+### B1 — JalurASN: TERSELESAIKAN 2026-12-01 ±14:47 WIB (izin pemilik)
+Pemilik menyetujui pemrosesan file JSON data saja (read-only, tanpa menjalankan kode repo). Audit penuh + konversi + impor selesai hari yang sama: **1.024 soal masuk DB sebagai needs_review/unreviewed** (bukan approved). Detail audit terukur (bias posisi kunci, eksklusi auxiliary 55, duplikat 17, korban gate 4, rubrik TKP valid 450/450) ada di `docs/DATA_SOURCE_AUDIT.md` baris D1 dan manifes. Langkah berikutnya yang sah: review substantif per soal di panel admin (atau pass review AI-assisted terdokumentasi seperti Modul) sebelum ada yang naik approved; soal JalurASN yang lolos review dapat ditunjuk sebagai holdout TWK/TKP untuk membuka CAT fresh.
+
+### B1-arsip — Riwayat flag keamanan runtime (2026-12-01)
 Hasil clone repo `https://github.com/RokiFauziErenJaegar/jalurasn` kena flag *execution-risk* oleh runtime. Konsekuensinya: saya dilarang menjalankan, menyalin, memindahkan, atau memproses isi clone itu (termasuk parsing massal file JSON-nya dan perintah git di dalamnya) tanpa persetujuan eksplisit pemilik. Yang sudah sempat terbaca lewat *plain file viewing* (tanpa menjalankan apa pun):
 - `LICENSE` ada di repo: MIT License, Copyright (c) 2026 Roki Fauzi — teks MIT standar.
 - Ada 10 berkas `src/data/soal/paket-01..10.json` (±65–79 KB per berkas).
@@ -58,6 +61,6 @@ Status sumber: `permission_needed`. Pertanyaan persetujuan sudah disampaikan ke 
 
 ## Next action (prioritas)
 
-1. Pemilik memutuskan B1 (JalurASN) — bila diizinkan: audit penuh 1.100 soal (format TKP, duplikasi, kunci) lalu impor sebagai draft.
+1. Review substantif soal JalurASN (1.024 needs_review) — prioritas TWK/TKP untuk ditunjuk holdout agar CAT fresh terbuka; review bisa dibantu pass AI-assisted terdokumentasi seperti Modul, keputusan akhir tetap tercatat per batch.
 2. Tulis soal orisinal TWK/TKP untuk holdout (minimal 30 TWK + 45 TKP + 6 TIU lagi) agar CAT fresh pertama bisa jalan; jangan pernah memakai set Modul sebagai holdout.
 3. Di host tujuan: build image Docker, jalankan E2E Playwright, ambil screenshot, putuskan deploy (domain/TLS milik pemilik).

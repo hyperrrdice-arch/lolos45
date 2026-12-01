@@ -1,76 +1,76 @@
 {
-  "generatedAt": "2026-12-01T07:50:44.588Z",
+  "generatedAt": "2026-12-01T08:12:52.093Z",
   "ruleVersion": "skd-2026-674",
   "totals": {
-    "approved": 197,
+    "approved": 1098,
     "byStatus": {
-      "approved": 197,
-      "needs_review": 1024
+      "approved": 1098,
+      "rejected": 123
     },
     "families": 1221
   },
   "perSection": {
     "TIU": {
-      "learning": 93,
-      "holdout": 29
+      "learning": 324,
+      "holdout": 65
     },
     "TKP": {
-      "learning": 45,
-      "holdout": 0
+      "learning": 293,
+      "holdout": 90
     },
     "TWK": {
-      "learning": 30,
-      "holdout": 0
+      "learning": 266,
+      "holdout": 60
     }
   },
   "perTopic": {
     "twk.nasionalisme": {
-      "learning": 3,
-      "holdout": 0
+      "learning": 42,
+      "holdout": 10
     },
     "twk.integritas": {
-      "learning": 3,
-      "holdout": 0
+      "learning": 46,
+      "holdout": 8
     },
     "twk.bela_negara": {
-      "learning": 2,
-      "holdout": 0
+      "learning": 42,
+      "holdout": 9
     },
     "twk.konsensus": {
-      "learning": 16,
-      "holdout": 0
+      "learning": 94,
+      "holdout": 27
     },
     "twk.bahasa": {
-      "learning": 6,
-      "holdout": 0
+      "learning": 42,
+      "holdout": 6
     },
     "tiu.silogisme": {
-      "learning": 9,
-      "holdout": 3
+      "learning": 47,
+      "holdout": 12
     },
     "tiu.induktif": {
       "learning": 6,
       "holdout": 2
     },
     "tiu.analitis": {
-      "learning": 7,
-      "holdout": 2
+      "learning": 52,
+      "holdout": 9
     },
     "tiu.hitung": {
-      "learning": 12,
-      "holdout": 4
+      "learning": 55,
+      "holdout": 9
     },
     "tiu.deret": {
-      "learning": 12,
-      "holdout": 4
+      "learning": 60,
+      "holdout": 11
     },
     "tiu.perbandingan": {
-      "learning": 12,
-      "holdout": 4
+      "learning": 27,
+      "holdout": 7
     },
     "tiu.cerita": {
-      "learning": 16,
-      "holdout": 4
+      "learning": 58,
+      "holdout": 9
     },
     "tiu.figural.serial": {
       "learning": 6,
@@ -85,28 +85,28 @@
       "holdout": 2
     },
     "tkp.pelayanan": {
-      "learning": 8,
-      "holdout": 0
+      "learning": 44,
+      "holdout": 15
     },
     "tkp.jejaring": {
-      "learning": 7,
-      "holdout": 0
+      "learning": 46,
+      "holdout": 18
     },
     "tkp.sosbud": {
-      "learning": 7,
-      "holdout": 0
+      "learning": 49,
+      "holdout": 15
     },
     "tkp.adaptasi_tik": {
-      "learning": 7,
-      "holdout": 0
+      "learning": 45,
+      "holdout": 15
     },
     "tkp.profesional": {
-      "learning": 9,
-      "holdout": 0
+      "learning": 51,
+      "holdout": 13
     },
     "tkp.anti_radikalisme": {
-      "learning": 7,
-      "holdout": 0
+      "learning": 58,
+      "holdout": 14
     }
   },
   "gates": {
@@ -128,16 +128,18 @@
     }
   },
   "gaps": {
-    "freshCatReady": false,
+    "freshCatReady": true,
+    "freshCatSets": 1,
     "freshCatDeficit": {
-      "TWK": 30,
-      "TIU": 6,
-      "TKP": 45
+      "TWK": 0,
+      "TIU": 0,
+      "TKP": 0
     },
-    "note": "Holdout hanya boleh berisi soal yang belum pernah dilihat pemilik. Set Modul (110) adalah learning karena pemilik sudah dapat mempelajarinya. Generator TIU menyumbang holdout TIU; TWK/TKP orisinal untuk holdout belum ditulis."
+    "note": "Holdout hanya boleh berisi soal yang belum pernah dilihat pemilik. Set Modul (110) adalah learning karena pemilik sudah dapat mempelajarinya. Holdout saat ini berasal dari review substantif JalurASN 2026-12-01 (TWK 60, TIU 36) + generator TIU (29) + TKP JalurASN (90) = 215 soal; target cadangan PRD (diagnostik + 6 set CAT = 770) belum tercapai, jadi jumlah set CAT segar penuh masih terbatas oleh TIU."
   },
   "reviewStatus": {
     "modul110": "approved via ai_assisted review — bukti: cek silang extractor kunci vs pembahasan 65/65 konsisten, argmax rubrik TKP vs pembahasan 45/45 konsisten, gate struktural 110/110. Review manusia oleh pemilik tetap dianjurkan sebelum disebut final.",
-    "generatedTiu87": "approved via deterministic_solver — kunci dihitung solver independen; analitis diverifikasi unik via enumerasi permutasi."
+    "generatedTiu87": "approved via deterministic_solver — kunci dihitung solver independen; analitis diverifikasi unik via enumerasi permutasi.",
+    "jalurasn1024": "review substantif ai_assisted per soal 2026-12-01 (verdict: scripts/review/verdicts.jsonl): 901 approved (TWK 296/296, TIU 267/278, TKP 338/450), 123 rejected dengan alasan tercatat per soal (rubrik TKP tidak dapat dipertahankan, stimulus figural hilang di data teks, kunci analitis tidak unik). Split holdout diisi lebih dulu: TWK 60, TIU 36, TKP 90."
   }
 }

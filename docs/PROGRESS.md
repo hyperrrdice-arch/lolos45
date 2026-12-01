@@ -12,7 +12,7 @@ Aturan: status hanya `not_started` / `in_progress` / `blocked` / `done`. Tidak a
 | M2 CAT and baseline | done | Diagnostik 110 (30/35/45) dari bank belajar terverifikasi via smoke HTTP; CAT fresh menolak dengan defisit eksplisit sampai holdout cukup (perilaku sesuai PRD §4.4/C07). |
 | M3 Adaptive coach | done | Mastery v1, prioritas topik + reason code, jadwal review [1,3,7,14,30], planner 45 hari deterministik — teruji unit. |
 | M4 LLM and knowledge | done (jalur lokal) | Adapter OpenAI-compatible + RAG FTS5 + fallback lokal terverifikasi via smoke (tutor mengutip chunk aturan resmi). Smoke provider nyata: belum (menunggu kredensial pemilik). |
-| M5 Content scale-up | in_progress | Bank approved terukur **197 soal** (learning TWK 30/TIU 93/TKP 45; holdout TIU 29). JalurASN selesai diaudit | M5 Content scale-up | in_progress | Bank approved terukur **197 soal** (learning TWK 30/TIU 93/TKP 45; holdout TIU 29). Target learning beta 330 belum tercapai; target penuh 1.430 jauh belum tercapai. Holdout TWK/TKP = 0 → CAT fresh belum bisa jalan. JalurASN `blocked` (B1). | diimpor: 1.024 soal `needs_review` menunggu review substantif. Target learning beta 330 (approved) belum tercapai; holdout TWK/TKP approved = 0 → CAT fresh belum bisa jalan. |
+| M5 Content scale-up | in_progress | Bank approved terukur **1.098 soal** (learning TWK 266/TIU 324/TKP 293; holdout TWK 60/TIU 65/TKP 90). Target learning beta 330 **tercapai**; target penuh 1.430 belum tercapai. Review substantif JalurASN selesai 2026-12-01: 901/1.024 approved → **CAT fresh terbuka** (defisit 0; pool holdout = 1 set penuh terjamin, bottleneck TIU). |
 | M6 Release | in_progress | Build produksi lulus, backup/restore terverifikasi, Docker/compose/CI ditulis. Belum: build image Docker (host tak punya Docker), E2E Playwright (unduh browser butuh persetujuan — timeout), screenshot, deploy publik (menunggu keputusan & kredensial pemilik). |
 
 **Tingkat rilis saat ini: `learning_beta`** (bukan `full_45_day_ready`).
@@ -29,12 +29,14 @@ Aturan: status hanya `not_started` / `in_progress` / `blocked` / `done`. Tidak a
 - **Modul pemilik (D6)**: ekstraktor `scripts/data/extract_modul.py` mem-parse 110/110 soal, 65 kunci, 45 rubrik, 110 pembahasan dengan **0 masalah**: kunci tabel vs huruf pembahasan konsisten 65/65; argmax rubrik TKP vs pembahasan konsisten 45/45; rubrik semua permutasi 1..5. Status: approved, reviewMethod `ai_assisted` (bukti tercatat di tabel reviews + laporan bank), split learning (bukan holdout).
 - **Generator TIU (lolos45-original)**: 87 soal dari 10 generator deterministik (rasio, persen, deret, kerja bersama, diskon, silogisme, induktif, analitis terverifikasi unik via enumerasi permutasi, figural serial/analogi/matriks). Split: 58 learning, 29 holdout. reviewMethod `deterministic_solver`.
 - `npm run data:validate`: 197 total, 197 valid, 0 masalah (termasuk 0 duplikat eksak; regresi hash figural diperbaiki & dikunci tes).
-- Laporan lengkap: `reports/bank-quality.json/.md`. Defisit CAT fresh: TWK 30, TIU 6, TKP 45.
+- **JalurASN — review substantif SELESAI 2026-12-01** (izin pemilik "Gas, review JalurASN buat holdout"): seluruh 1.024 soal dibaca dan dinilai per soal; verdict tercatat di `scripts/review/verdicts.jsonl` (satu baris per soal, alasan penolakan spesifik), diterapkan ke DB oleh `scripts/review/apply-verdicts.ts` (pola yang sama dengan PATCH admin review + satu baris `reviews` per soal, reviewer_type `ai`, reviewMethod `ai_assisted`). Hasil: **901 approved, 123 rejected** — TWK 296/296 lolos (kunci diverifikasi terhadap pengetahuan pengecek; holdout 60, learning 236); TKP 338/450 lolos (112 ditolak: rubrik menempatkan pelanggaran aturan/tindakan pasif/pengalihan tanggung jawab di skor 4, atau rubrik bertentangan dengan pembahasan soal sendiri; holdout 90, learning 248); TIU 267/278 lolos (semua dipecahkan ulang; 11 ditolak: 8 stimulus figural tidak ada di data teks, 2 kunci analitis tidak unik, 1 pola tidak terverifikasi; holdout 36, learning 231). Soal approved diekspor ke `data/approved/jalurasn-questions.jsonl`; seed DB baru terverifikasi mereproduksi persis 1.098 approved + 901 baris reviews. Laporan: `reports/bank-quality.json/.md`. **Defisit CAT fresh sekarang 0** — terverifikasi live: POST CAT fresh → attempt 110 soal, freshness `fresh` (sebelumnya 422). Pool holdout 215 soal = 1 set CAT segar penuh terjamin (TIU bottleneck 65/35); cadangan target PRD 770 belum tercapai.
+- Laporan lengkap: `reports/bank-quality.json/.md`.
 
 ## Pengujian — hasil terukur (2026-12-01)
 
 - `npm run lint`: 0 error, 0 warning. `npm run typecheck`: bersih.
-- `npm test`: 26 unit lulus. `npm run test:integration`: 6 lulus.
+- `npm test`: 26 unit lulus. `npm run test:integration`: 6 lulus (suite integrasi men-seed subset Modul+generator saja, jadi ekspektasi defisit C07 {30/6/45} di sana tetap sah untuk subset itu; DB aplikasi penuh kini defisit 0 — diverifikasi live, lihat bagian Data).
+- Sesudah review JalurASN: `npm run data:validate` atas `data/approved/*.jsonl` = **1.098 total, 1.098 valid, 0 masalah**.
 - `npm run build`: berhasil (Next 15.5.9, 29 halaman/route).
 - Smoke HTTP terhadap server produksi lokal: login/profil/Today/diagnostik/simpan/submit/hasil/tutor/progres semua sesuai kontrak; DTO soal aktif terbukti tanpa kunci.
 - `npm run backup` + `restore:verify`: checksum cocok, integrity ok (O01).
@@ -43,7 +45,7 @@ Aturan: status hanya `not_started` / `in_progress` / `blocked` / `done`. Tidak a
 ## Blocker
 
 ### B1 — JalurASN: TERSELESAIKAN 2026-12-01 ±14:47 WIB (izin pemilik)
-Pemilik menyetujui pemrosesan file JSON data saja (read-only, tanpa menjalankan kode repo). Audit penuh + konversi + impor selesai hari yang sama: **1.024 soal masuk DB sebagai needs_review/unreviewed** (bukan approved). Detail audit terukur (bias posisi kunci, eksklusi auxiliary 55, duplikat 17, korban gate 4, rubrik TKP valid 450/450) ada di `docs/DATA_SOURCE_AUDIT.md` baris D1 dan manifes. Langkah berikutnya yang sah: review substantif per soal di panel admin (atau pass review AI-assisted terdokumentasi seperti Modul) sebelum ada yang naik approved; soal JalurASN yang lolos review dapat ditunjuk sebagai holdout TWK/TKP untuk membuka CAT fresh.
+Pemilik menyetujui pemrosesan file JSON data saja (read-only, tanpa menjalankan kode repo). Audit penuh + konversi + impor selesai hari yang sama: **1.024 soal masuk DB sebagai needs_review/unreviewed** (bukan approved). Detail audit terukur (bias posisi kunci, eksklusi auxiliary 55, duplikat 17, korban gate 4, rubrik TKP valid 450/450) ada di `docs/DATA_SOURCE_AUDIT.md` baris D1 dan manifes. **Tindak lanjut selesai 2026-12-01 ±15:00 WIB** (izin pemilik "Gas, review JalurASN buat holdout"): review substantif per soal tuntas — 901 approved (186 ditunjuk holdout), 123 rejected beralasan; CAT fresh terbuka. Detail di bagian Data di atas.
 
 ### B1-arsip — Riwayat flag keamanan runtime (2026-12-01)
 Hasil clone repo `https://github.com/RokiFauziErenJaegar/jalurasn` kena flag *execution-risk* oleh runtime. Konsekuensinya: saya dilarang menjalankan, menyalin, memindahkan, atau memproses isi clone itu (termasuk parsing massal file JSON-nya dan perintah git di dalamnya) tanpa persetujuan eksplisit pemilik. Yang sudah sempat terbaca lewat *plain file viewing* (tanpa menjalankan apa pun):
@@ -61,6 +63,6 @@ Status sumber: `permission_needed`. Pertanyaan persetujuan sudah disampaikan ke 
 
 ## Next action (prioritas)
 
-1. Review substantif soal JalurASN (1.024 needs_review) — prioritas TWK/TKP untuk ditunjuk holdout agar CAT fresh terbuka; review bisa dibantu pass AI-assisted terdokumentasi seperti Modul, keputusan akhir tetap tercatat per batch.
-2. Tulis soal orisinal TWK/TKP untuk holdout (minimal 30 TWK + 45 TKP + 6 TIU lagi) agar CAT fresh pertama bisa jalan; jangan pernah memakai set Modul sebagai holdout.
-3. Di host tujuan: build image Docker, jalankan E2E Playwright, ambil screenshot, putuskan deploy (domain/TLS milik pemilik).
+1. Perbanyak holdout TIU (dan TWK/TKP) menuju cadangan PRD 770 soal agar >1 set CAT segar terjamin — jalur sah: pulihkan manual 4 soal ejaan JalurASN yang gugur gate, tulis soal orisinal baru, atau audit sumber D7 (belajar-cpns) seperti D1.
+2. Review manusia oleh pemilik atas sampel soal approved (Modul 110 + JalurASN 901 saat ini `ai_assisted`).
+3. Di host tujuan: build image Docker, jalankan E2E Playwright (perlu persetujuan unduh Chromium), ambil screenshot, putuskan deploy (domain/TLS milik pemilik).

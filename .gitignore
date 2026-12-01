@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+data/*.sqlite
+data/*.sqlite-*
+data/backups/
+.env
+.env.local
+*.log
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+data/raw/
+reports/*.local.*

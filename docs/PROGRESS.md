@@ -13,7 +13,7 @@ Aturan: status hanya `not_started` / `in_progress` / `blocked` / `done`. Tidak a
 | M3 Adaptive coach | done | Mastery v1, prioritas topik + reason code, jadwal review [1,3,7,14,30], planner 45 hari deterministik — teruji unit. |
 | M4 LLM and knowledge | done (jalur lokal) | Adapter OpenAI-compatible + RAG FTS5 + fallback lokal terverifikasi via smoke (tutor mengutip chunk aturan resmi). Smoke provider nyata: belum (menunggu kredensial pemilik). |
 | M5 Content scale-up | in_progress | Bank approved terukur **1.098 soal** (learning TWK 266/TIU 324/TKP 293; holdout TWK 60/TIU 65/TKP 90). Target learning beta 330 **tercapai**; target penuh 1.430 belum tercapai. Review substantif JalurASN selesai 2026-12-01: 901/1.024 approved → **CAT fresh terbuka** (defisit 0; pool holdout = 1 set penuh terjamin, bottleneck TIU). |
-| M6 Release | in_progress | Build produksi lulus, backup/restore terverifikasi, Docker/compose/CI ditulis, **E2E Playwright 2/2 lulus + 7 screenshot asli (2026-12-01)**. Belum: build image Docker (host tak punya Docker), deploy publik (menunggu keputusan & kredensial pemilik). |
+| M6 Release | in_progress | Build produksi lulus, backup/restore terverifikasi, CI ditulis, E2E Playwright 2/2 lulus + 7 screenshot asli. **Docker build PERTAMA berhasil + DEPLOY LIVE di VPS Sydney (95.111.219.93) 2026-12-01**: image `lolos45:local`, container `lolos45-app` di 127.0.0.1:3000, DB produksi ter-seed 1.098 approved + 21 pelajaran, Caddy block `lolos45.mhmdarandi.biz.id` aktif. Sisa: DNS A record oleh pemilik + pembuatan akun admin oleh pemilik + verifikasi sertifikat HTTPS sesudah DNS. |
 
 **Tingkat rilis saat ini: `learning_beta`** (bukan `full_45_day_ready`).
 
@@ -66,4 +66,4 @@ Status sumber: `permission_needed`. Pertanyaan persetujuan sudah disampaikan ke 
 
 1. Perbanyak holdout TIU (dan TWK/TKP) menuju cadangan PRD 770 soal agar >1 set CAT segar terjamin — jalur sah: pulihkan manual 4 soal ejaan JalurASN yang gugur gate, tulis soal orisinal baru, atau audit sumber D7 (belajar-cpns) seperti D1.
 2. Review manusia oleh pemilik atas sampel soal approved (Modul 110 + JalurASN 901 saat ini `ai_assisted`).
-3. Di host tujuan: build image Docker, putuskan deploy (domain/TLS milik pemilik). (E2E Playwright + screenshot sudah selesai 2026-12-01.)
+3. ~~Di host tujuan: build image Docker~~ — selesai 2026-12-01 di VPS Sydney; deploy live lokal di VPS. Sisa M6: pemilik menambah DNS A `lolos45` → 95.111.219.93, membuat akun admin (`docker compose exec app npm run admin:create`), lalu verifikasi sertifikat + akses publik.

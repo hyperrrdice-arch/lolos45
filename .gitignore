@@ -13,3 +13,4 @@ test-results/
 .DS_Store
 data/raw/
 reports/*.local.*
+tsconfig.tsbuildinfo

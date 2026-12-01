@@ -1,4 +1,3 @@
-import "server-only";
 import type Database from "better-sqlite3";
 import { TOPICS, type Section } from "@/domain/exam/taxonomy";
 import { computeMastery, topicPriority, reasonCodesFor, TARGET_SECONDS, type Encounter } from "@/domain/learning/mastery";

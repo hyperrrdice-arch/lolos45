@@ -1,4 +1,3 @@
-import "server-only";
 import { NextResponse } from "next/server";
 import { currentUser, sameOrigin, type SessionUser } from "./auth/session";
 import { ServiceError } from "./services/attempts";

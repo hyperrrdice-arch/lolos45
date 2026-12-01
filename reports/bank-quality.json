@@ -1,0 +1,142 @@
+{
+  "generatedAt": "2026-12-01T07:27:08.950Z",
+  "ruleVersion": "skd-2026-674",
+  "totals": {
+    "approved": 197,
+    "byStatus": {
+      "approved": 197
+    },
+    "families": 197
+  },
+  "perSection": {
+    "TIU": {
+      "learning": 93,
+      "holdout": 29
+    },
+    "TKP": {
+      "learning": 45,
+      "holdout": 0
+    },
+    "TWK": {
+      "learning": 30,
+      "holdout": 0
+    }
+  },
+  "perTopic": {
+    "twk.nasionalisme": {
+      "learning": 3,
+      "holdout": 0
+    },
+    "twk.integritas": {
+      "learning": 3,
+      "holdout": 0
+    },
+    "twk.bela_negara": {
+      "learning": 2,
+      "holdout": 0
+    },
+    "twk.konsensus": {
+      "learning": 16,
+      "holdout": 0
+    },
+    "twk.bahasa": {
+      "learning": 6,
+      "holdout": 0
+    },
+    "tiu.silogisme": {
+      "learning": 9,
+      "holdout": 3
+    },
+    "tiu.induktif": {
+      "learning": 6,
+      "holdout": 2
+    },
+    "tiu.analitis": {
+      "learning": 7,
+      "holdout": 2
+    },
+    "tiu.hitung": {
+      "learning": 12,
+      "holdout": 4
+    },
+    "tiu.deret": {
+      "learning": 12,
+      "holdout": 4
+    },
+    "tiu.perbandingan": {
+      "learning": 12,
+      "holdout": 4
+    },
+    "tiu.cerita": {
+      "learning": 16,
+      "holdout": 4
+    },
+    "tiu.figural.serial": {
+      "learning": 6,
+      "holdout": 2
+    },
+    "tiu.figural.analogi": {
+      "learning": 6,
+      "holdout": 2
+    },
+    "tiu.figural.matriks": {
+      "learning": 7,
+      "holdout": 2
+    },
+    "tkp.pelayanan": {
+      "learning": 8,
+      "holdout": 0
+    },
+    "tkp.jejaring": {
+      "learning": 7,
+      "holdout": 0
+    },
+    "tkp.sosbud": {
+      "learning": 7,
+      "holdout": 0
+    },
+    "tkp.adaptasi_tik": {
+      "learning": 7,
+      "holdout": 0
+    },
+    "tkp.profesional": {
+      "learning": 9,
+      "holdout": 0
+    },
+    "tkp.anti_radikalisme": {
+      "learning": 7,
+      "holdout": 0
+    }
+  },
+  "gates": {
+    "unresolvedAnswerConflicts": 0,
+    "unknownLicense": 0,
+    "holdoutLeakageFamilies": 0,
+    "structuralValidation": "data:validate lolos 100% untuk berkas approved (lihat docs/QA.md)"
+  },
+  "targets": {
+    "learningBetaMinimum": {
+      "TWK": 90,
+      "TIU": 105,
+      "TKP": 135,
+      "total": 330
+    },
+    "full45Day": {
+      "total": 1430,
+      "holdoutSets": "diagnostik + 6 CAT = 770 soal"
+    }
+  },
+  "gaps": {
+    "freshCatReady": false,
+    "freshCatDeficit": {
+      "TWK": 30,
+      "TIU": 6,
+      "TKP": 45
+    },
+    "note": "Holdout hanya boleh berisi soal yang belum pernah dilihat pemilik. Set Modul (110) adalah learning karena pemilik sudah dapat mempelajarinya. Generator TIU menyumbang holdout TIU; TWK/TKP orisinal untuk holdout belum ditulis."
+  },
+  "reviewStatus": {
+    "modul110": "approved via ai_assisted review — bukti: cek silang extractor kunci vs pembahasan 65/65 konsisten, argmax rubrik TKP vs pembahasan 45/45 konsisten, gate struktural 110/110. Review manusia oleh pemilik tetap dianjurkan sebelum disebut final.",
+    "generatedTiu87": "approved via deterministic_solver — kunci dihitung solver independen; analitis diverifikasi unik via enumerasi permutasi."
+  }
+}

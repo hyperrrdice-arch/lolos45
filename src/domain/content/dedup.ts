@@ -4,7 +4,9 @@ import type { Question } from "@/lib/contracts/question";
 // Dedup (PRD §5.2.4): hash eksak stem+opsi (urutan opsi tidak berpengaruh),
 // near-duplicate via Jaccard trigram kata >= 0.8 ditandai untuk reviewer (tidak dihapus otomatis).
 export function normalizeText(s: string): string {
-  return s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "").trim();
+  // Simbol figural (panah, bentuk geometris = kategori \p{S}) dipertahankan:
+  // tanpa itu, soal figural yang berbeda bisa ter-hash identik.
+  return s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N}\p{S} ]/gu, "").trim();
 }
 
 export function exactHash(q: Pick<Question, "stem" | "options">): string {

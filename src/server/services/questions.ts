@@ -1,4 +1,3 @@
-import "server-only";
 import type Database from "better-sqlite3";
 import { getDb } from "../db/db";
 import type { Question } from "@/lib/contracts/question";

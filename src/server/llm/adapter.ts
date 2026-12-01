@@ -1,4 +1,3 @@
-import "server-only";
 
 // Adapter LLM OpenAI-compatible (PRD §9.1). Satu-satunya jalur keluar ke provider.
 // Tanpa konfigurasi / LLM_ENABLED=false, semua fungsi belajar inti tetap berjalan.

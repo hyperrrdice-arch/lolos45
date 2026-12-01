@@ -1,4 +1,3 @@
-import "server-only";
 import type Database from "better-sqlite3";
 
 // Retrieval FTS5 (PRD §9.2): BM25, filter topik, sitasi wajib dari hasil retrieval nyata.

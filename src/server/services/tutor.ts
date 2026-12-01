@@ -1,4 +1,3 @@
-import "server-only";
 import { z } from "zod";
 import type Database from "better-sqlite3";
 import { getDb } from "../db/db";

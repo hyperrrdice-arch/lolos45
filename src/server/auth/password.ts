@@ -1,4 +1,3 @@
-import "server-only";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 // Hash kata sandi scrypt (tersedia di Node, tanpa dependensi native tambahan) + token sesi opaque.

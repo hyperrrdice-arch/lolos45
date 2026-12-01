@@ -130,6 +130,11 @@ describe("validation & dedup D01-D06", () => {
     const conflict = checkDuplicate({ ...baseQ, id: "tiu-ratio-0003", correctOptionId: "a" }, [baseQ], idx);
     expect(conflict.conflictingAnswer).toBe(true);
   });
+  it("D03b: soal figural bersimbol berbeda tidak ter-hash identik (regresi normalisasi)", () => {
+    const fig1 = { stem: "↑ : ↓ = → : ...", options: [{ text: "↓" }, { text: "→" }, { text: "←" }, { text: "↗" }, { text: "↑" }] } as never;
+    const fig2 = { stem: "○○ : ●● = □□□ : ...", options: [{ text: "■■■" }, { text: "□□□" }, { text: "■■" }, { text: "●●●" }, { text: "▲▲▲" }] } as never;
+    expect(exactHash(fig1)).not.toBe(exactHash(fig2));
+  });
   it("hash eksak tidak peka urutan opsi", () => {
     const shuffled = { ...baseQ, options: [...baseQ.options].reverse() };
     expect(exactHash(shuffled)).toBe(exactHash(baseQ));

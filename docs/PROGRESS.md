@@ -13,7 +13,7 @@ Aturan: status hanya `not_started` / `in_progress` / `blocked` / `done`. Tidak a
 | M3 Adaptive coach | done | Mastery v1, prioritas topik + reason code, jadwal review [1,3,7,14,30], planner 45 hari deterministik — teruji unit. |
 | M4 LLM and knowledge | done (jalur lokal) | Adapter OpenAI-compatible + RAG FTS5 + fallback lokal terverifikasi via smoke (tutor mengutip chunk aturan resmi). Smoke provider nyata: belum (menunggu kredensial pemilik). |
 | M5 Content scale-up | in_progress | Bank approved terukur **1.098 soal** (learning TWK 266/TIU 324/TKP 293; holdout TWK 60/TIU 65/TKP 90). Target learning beta 330 **tercapai**; target penuh 1.430 belum tercapai. Review substantif JalurASN selesai 2026-12-01: 901/1.024 approved → **CAT fresh terbuka** (defisit 0; pool holdout = 1 set penuh terjamin, bottleneck TIU). |
-| M6 Release | in_progress | Build produksi lulus, backup/restore terverifikasi, Docker/compose/CI ditulis. Belum: build image Docker (host tak punya Docker), E2E Playwright (unduh browser butuh persetujuan — timeout), screenshot, deploy publik (menunggu keputusan & kredensial pemilik). |
+| M6 Release | in_progress | Build produksi lulus, backup/restore terverifikasi, Docker/compose/CI ditulis, **E2E Playwright 2/2 lulus + 7 screenshot asli (2026-12-01)**. Belum: build image Docker (host tak punya Docker), deploy publik (menunggu keputusan & kredensial pemilik). |
 
 **Tingkat rilis saat ini: `learning_beta`** (bukan `full_45_day_ready`).
 
@@ -40,7 +40,8 @@ Aturan: status hanya `not_started` / `in_progress` / `blocked` / `done`. Tidak a
 - `npm run build`: berhasil (Next 15.5.9, 29 halaman/route).
 - Smoke HTTP terhadap server produksi lokal: login/profil/Today/diagnostik/simpan/submit/hasil/tutor/progres semua sesuai kontrak; DTO soal aktif terbukti tanpa kunci.
 - `npm run backup` + `restore:verify`: checksum cocok, integrity ok (O01).
-- Belum dijalankan: Playwright E2E (browser belum terunduh — persetujuan timeout), build image Docker (tidak ada Docker di VM), screenshot.
+- Playwright E2E **lulus 2/2** (mobile + desktop) 2026-12-01 dan 7 screenshot aplikasi asli tersimpan di `docs/screenshots/` — detail & catatan lingkungan (unduh Chromium manual lewat proxy, `--no-sandbox` lokal) di `docs/QA.md`.
+- Belum dijalankan: build image Docker (tidak ada Docker di VM).
 
 ## Blocker
 
@@ -65,4 +66,4 @@ Status sumber: `permission_needed`. Pertanyaan persetujuan sudah disampaikan ke 
 
 1. Perbanyak holdout TIU (dan TWK/TKP) menuju cadangan PRD 770 soal agar >1 set CAT segar terjamin — jalur sah: pulihkan manual 4 soal ejaan JalurASN yang gugur gate, tulis soal orisinal baru, atau audit sumber D7 (belajar-cpns) seperti D1.
 2. Review manusia oleh pemilik atas sampel soal approved (Modul 110 + JalurASN 901 saat ini `ai_assisted`).
-3. Di host tujuan: build image Docker, jalankan E2E Playwright (perlu persetujuan unduh Chromium), ambil screenshot, putuskan deploy (domain/TLS milik pemilik).
+3. Di host tujuan: build image Docker, putuskan deploy (domain/TLS milik pemilik). (E2E Playwright + screenshot sudah selesai 2026-12-01.)

@@ -14,3 +14,4 @@ test-results/
 data/raw/
 reports/*.local.*
 tsconfig.tsbuildinfo
+playwright.local.config.ts

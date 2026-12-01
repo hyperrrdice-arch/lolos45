@@ -51,7 +51,7 @@ test("alur belajar inti", async ({ page }) => {
   await page.goto("/tutor");
   await page.getByPlaceholder("Tulis pertanyaanmu…").fill("Jelaskan aturan ambang batas SKD 2026");
   await page.getByRole("button", { name: "Kirim" }).click();
-  await expect(page.getByText(/Pembahasan terverifikasi|Tutor AI/)).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("Pembahasan terverifikasi", { exact: true })).toBeVisible({ timeout: 15000 });
 
   // Admin bank soal.
   await page.goto("/admin/bank-soal");

@@ -16,9 +16,9 @@ Hasil per 2026-12-01 (bukti perintah di docs/PROGRESS.md).
 
 ## Belum terverifikasi (jujur)
 
-- **Playwright E2E**: spesifikasi ditulis (`tests/e2e/flow.spec.ts`), tetapi unduhan browser Chromium di VM ini membutuhkan persetujuan yang belum diberikan (approval timeout) — E2E belum dijalankan. Alur yang sama sudah diverifikasi di tingkat API/HTTP dan integrasi layanan.
+- **Playwright E2E**: **LULUS 2026-12-01** — `npx playwright test` 2/2 proyek (mobile Pixel 7 + desktop) hijau setelah persetujuan pemilik untuk mengunduh Chromium. Catatan lingkungan VM: pengunduh bawaan Playwright gagal lewat proxy egress, jadi berkas Chrome for Testing 159.0.8154.6 diunduh manual via `curl -L` dari `cdn.playwright.dev/builds/cft/...` lalu ditempatkan di `~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/` (jangan ekstrak di `/tmp` — tmpfs 512MB penuh). Tes dijalankan dengan `playwright.local.config.ts` (tidak di-commit; menambah `--no-sandbox` karena VM berjalan sebagai root). Satu perbaikan spec: locator teks tutor dibuat eksak karena banner "Tutor AI tidak aktif" ikut cocok dengan regex lama (strict-mode violation; perilaku aplikasi benar).
 - **Docker image build**: Docker tidak tersedia di VM pengembangan; Dockerfile/compose belum di-build. Verifikasi pertama di host tujuan.
-- **Screenshot UI**: belum dibuat (bergantung browser yang sama).
+- **Screenshot UI**: **SELESAI 2026-12-01** — 7 tangkapan layar dari aplikasi asli di `docs/screenshots/` (Today desktop+mobile, latihan, CAT, runner CAT mode telaah, hasil, review mobile), dibuat oleh `scripts/qa/screenshots.mjs`.
 - **Perangkat fisik & screen reader**: belum diuji; UI memakai label ARIA, fokus terlihat, dan target sentuh standar sebagai mitigasi awal.
 - **Provider LLM nyata**: belum ada kredensial pemilik; adapter diuji hanya pada jalur nonaktif/fallback. Smoke test provider menunggu `LLM_*` diisi pemilik.
 - **X02 konflik dua tab**: logika revisi optimistis teruji di tingkat layanan (409 + muat ulang), belum diuji lewat dua browser.

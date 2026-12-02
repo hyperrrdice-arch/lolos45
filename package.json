@@ -1,8 +1,7 @@
 {
   "dependencies": {
     "better-sqlite3": "^12.4.1",
-    "drizzle-orm": "^0.44.7",
-    "next": "15.5.9",
+    "next": "^15.5.29",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "zod": "^3.25.76"
@@ -15,9 +14,8 @@
     "@types/node": "^22.19.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
-    "drizzle-kit": "^0.31.8",
     "eslint": "^9.39.1",
-    "eslint-config-next": "15.5.9",
+    "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4.1.17",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",

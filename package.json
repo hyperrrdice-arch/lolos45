@@ -1,1 +1,54 @@
-{"dependencies":{"better-sqlite3":"^12.4.1","drizzle-orm":"^0.44.7","next":"15.5.9","react":"19.2.3","react-dom":"19.2.3","zod":"^3.25.76"},"description":"Lolos45 — aplikasi belajar SKD CPNS 2026 privat (45 hari), sesuai PRD v1.0 dan KepmenPANRB 674/2026.","devDependencies":{"@playwright/test":"^1.57.0","@tailwindcss/postcss":"^4.1.17","@types/better-sqlite3":"^7.6.13","@types/node":"^22.19.1","@types/react":"^19.2.7","@types/react-dom":"^19.2.3","drizzle-kit":"^0.31.8","eslint":"^9.39.1","eslint-config-next":"15.5.9","tailwindcss":"^4.1.17","tsx":"^4.20.6","typescript":"^5.9.3","vitest":"^3.2.4"},"engines":{"node":">=20.11"},"name":"lolos45","private":true,"scripts":{"admin:create":"tsx scripts/admin/create.ts","backup":"tsx scripts/backup/backup.ts","build":"next build","data:discover":"tsx scripts/data/discover.ts","data:extract-modul":"python3 scripts/data/extract_modul.py","data:generate":"tsx scripts/data/generate.ts","data:import":"tsx scripts/data/import.ts","data:report":"tsx scripts/data/report.ts","data:seed-approved":"tsx scripts/data/seed-approved.ts","data:validate":"tsx scripts/data/validate.ts","db:migrate":"tsx scripts/db/migrate.ts","dev":"next dev","lint":"eslint .","restore:verify":"tsx scripts/backup/restore-verify.ts","start":"next start","test":"vitest run tests/unit","test:e2e":"playwright test","test:integration":"vitest run tests/integration","typecheck":"tsc --noEmit"},"version":"0.1.0"}
+{
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "drizzle-orm": "^0.44.7",
+    "next": "15.5.9",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "zod": "^3.25.76"
+  },
+  "description": "Lolos45 — aplikasi belajar SKD CPNS 2026 privat (45 hari), sesuai PRD v1.0 dan KepmenPANRB 674/2026.",
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@tailwindcss/postcss": "^4.1.17",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.19.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "drizzle-kit": "^0.31.8",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "15.5.9",
+    "tailwindcss": "^4.1.17",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "name": "lolos45",
+  "private": true,
+  "scripts": {
+    "admin:create": "tsx scripts/admin/create.ts",
+    "backup": "tsx scripts/backup/backup.ts",
+    "build": "next build",
+    "data:discover": "tsx scripts/data/discover.ts",
+    "data:extract-modul": "python3 scripts/data/extract_modul.py",
+    "data:generate": "tsx scripts/data/generate.ts",
+    "data:import": "tsx scripts/data/import.ts",
+    "data:report": "tsx scripts/data/report.ts",
+    "data:seed-approved": "tsx scripts/data/seed-approved.ts",
+    "data:validate": "tsx scripts/data/validate.ts",
+    "db:migrate": "tsx scripts/db/migrate.ts",
+    "dev": "next dev",
+    "lint": "eslint .",
+    "restore:verify": "tsx scripts/backup/restore-verify.ts",
+    "start": "next start",
+    "test": "vitest run tests/unit",
+    "test:e2e": "playwright test",
+    "test:integration": "vitest run tests/integration",
+    "typecheck": "tsc --noEmit",
+    "data:apply-corrections": "tsx scripts/data/apply-corrections.ts"
+  },
+  "version": "0.1.0"
+}

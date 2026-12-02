@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import { newId } from "../auth/password";
-import { loadQuestion, listApprovedIds } from "./questions";
+import { loadQuestion, loadQuestionRevision, listApprovedIds } from "./questions";
 import { PROFILE_GENERAL, type ThresholdKind } from "@/domain/exam/profile";
 import { scoreItem } from "@/domain/exam/scoring";
 import { seededShuffle, hashSeed } from "@/domain/learning/rng";
@@ -232,7 +232,11 @@ export function getItem(d: Database.Database, userId: string, attemptId: string,
     .prepare("SELECT * FROM attempt_items WHERE attempt_id=? AND position=?")
     .get(attemptId, position) as { question_id: string; revision: number; option_order_json: string; scoring_snapshot_json: string } | undefined;
   if (!row) throw new ServiceError("NOT_FOUND", 404, "Soal tidak ditemukan pada attempt ini");
-  const q = loadQuestion(d, row.question_id);
+  // Brief v1.1 F2 (HSL-01): konten dibaca dari revisi yang tercatat pada item
+  // attempt, bukan revisi aktif bank. Skor tetap dari snapshot server.
+  const qHist = loadQuestionRevision(d, row.question_id, row.revision);
+  const historyLimited = !qHist;
+  const q = qHist ?? loadQuestion(d, row.question_id);
   if (!q) throw new ServiceError("NOT_FOUND", 404, "Soal tidak ditemukan");
   const resp = d.prepare("SELECT * FROM responses WHERE attempt_id=? AND position=?").get(attemptId, position) as {
     selected_option_id: string | null;
@@ -248,6 +252,8 @@ export function getItem(d: Database.Database, userId: string, attemptId: string,
   const base = {
     position,
     questionId: q.id,
+    revision: row.revision,
+    historyLimited,
     section: q.section,
     topicId: q.topicId,
     stem: q.stem,

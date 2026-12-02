@@ -17,6 +17,7 @@ export function topicStats(d: Database.Database, userId: string) {
        JOIN attempts a ON a.id = ai.attempt_id
        JOIN responses r ON r.attempt_id = ai.attempt_id AND r.position = ai.position
        WHERE a.user_id = ? AND r.earned_points IS NOT NULL AND (r.checked = 1 OR a.status IN ('submitted','expired'))
+         AND NOT EXISTS (SELECT 1 FROM defective_revisions dr WHERE dr.question_id = ai.question_id AND dr.revision = ai.revision)
        ORDER BY a.started_at ASC`,
     )
     .all(userId) as {
@@ -50,7 +51,7 @@ export function topicStats(d: Database.Database, userId: string) {
   const dueByTopic = new Map(dueRows.map((r) => [r.topic_id, r.n]));
   // CAT fresh terakhir: cek kegagalan ambang per seksi untuk pengali prioritas.
   const lastCat = d
-    .prepare("SELECT score_snapshot_json FROM attempts WHERE user_id=? AND mode IN ('cat','diagnostic') AND freshness='fresh' AND score_snapshot_json IS NOT NULL ORDER BY started_at DESC LIMIT 1")
+    .prepare("SELECT score_snapshot_json FROM attempts WHERE user_id=? AND mode IN ('cat','diagnostic') AND freshness='fresh' AND quality_flag IS NULL AND score_snapshot_json IS NOT NULL ORDER BY started_at DESC LIMIT 1")
     .get(userId) as { score_snapshot_json: string } | undefined;
   const sectionGap = new Set<Section>();
   if (lastCat) {
@@ -96,15 +97,17 @@ export function topicStats(d: Database.Database, userId: string) {
 export function freshCatHistory(d: Database.Database, userId: string) {
   const rows = d
     .prepare(
-      "SELECT id, mode, freshness, started_at, score_snapshot_json FROM attempts WHERE user_id=? AND mode IN ('cat','diagnostic') AND score_snapshot_json IS NOT NULL ORDER BY started_at ASC",
+      "SELECT id, mode, freshness, started_at, score_snapshot_json, quality_flag FROM attempts WHERE user_id=? AND mode IN ('cat','diagnostic') AND score_snapshot_json IS NOT NULL ORDER BY started_at ASC",
     )
-    .all(userId) as { id: string; mode: string; freshness: string; started_at: string; score_snapshot_json: string }[];
+    .all(userId) as { id: string; mode: string; freshness: string; started_at: string; score_snapshot_json: string; quality_flag: string | null }[];
   return rows.map((r) => ({ ...r, score: JSON.parse(r.score_snapshot_json) }));
 }
 
 /** Kesiapan (PRD §1): median 3 CAT fresh independen terakhir; <3 = bukti belum cukup. */
 export function readiness(d: Database.Database, userId: string) {
-  const fresh = freshCatHistory(d, userId).filter((r) => r.freshness === "fresh" && r.mode === "cat");
+  // Brief v1.1: attempt berpenanda kualitas (memakai revisi cacat) dikeluarkan
+  // dari metrik kesiapan bersih, tetapi tetap tercatat di riwayat.
+  const fresh = freshCatHistory(d, userId).filter((r) => r.freshness === "fresh" && r.mode === "cat" && !r.quality_flag);
   const last3 = fresh.slice(-3);
   if (last3.length < 3) {
     return { status: "insufficient" as const, sample: fresh.length, medianTotal: null, label: "Data simulasi segar belum cukup (perlu 3 CAT independen)" };

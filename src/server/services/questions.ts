@@ -21,6 +21,15 @@ interface RevRow {
 }
 
 export function loadQuestion(d: Database.Database, questionId: string): StoredQuestion | null {
+  const q = d.prepare("SELECT current_revision FROM questions WHERE id=?").get(questionId) as { current_revision: number } | undefined;
+  if (!q) return null;
+  return loadQuestionRevision(d, questionId, q.current_revision);
+}
+
+/** Muat revisi tertentu (Brief v1.1 F2): jalur historis attempt memakai pasangan
+ * question_id + revision yang tercatat di attempt_items, BUKAN revisi aktif,
+ * agar koreksi bank tidak mengubah tampilan/sesi lama secara diam-diam. */
+export function loadQuestionRevision(d: Database.Database, questionId: string, revision: number): StoredQuestion | null {
   const q = d.prepare("SELECT * FROM questions WHERE id=?").get(questionId) as
     | { id: string; family_id: string; current_revision: number; status: string }
     | undefined;
@@ -30,11 +39,11 @@ export function loadQuestion(d: Database.Database, questionId: string): StoredQu
     | undefined;
   const rev = d
     .prepare("SELECT * FROM question_revisions WHERE question_id=? AND revision=?")
-    .get(questionId, q.current_revision) as RevRow | undefined;
+    .get(questionId, revision) as RevRow | undefined;
   if (!rev || !fam) return null;
   const opts = d
     .prepare("SELECT option_id, text, score, rationale FROM question_options WHERE question_id=? AND revision=? ORDER BY option_id")
-    .all(questionId, q.current_revision) as { option_id: string; text: string; score: number | null; rationale: string }[];
+    .all(questionId, revision) as { option_id: string; text: string; score: number | null; rationale: string }[];
   const optionScores: Record<string, number> | null =
     rev.section === "TKP" ? Object.fromEntries(opts.map((o) => [o.option_id, o.score ?? 0])) : null;
   return {

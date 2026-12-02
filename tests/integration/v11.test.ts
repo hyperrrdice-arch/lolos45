@@ -5,10 +5,11 @@ import os from "node:os";
 import type Database from "better-sqlite3";
 import { createDb } from "@/server/db/db";
 import { hashPassword, newId } from "@/server/auth/password";
-import { createAttempt, saveResponse, finalizeAttempt, getItem } from "@/server/services/attempts";
+import { createAttempt, saveResponse, finalizeAttempt, getItem, ServiceError } from "@/server/services/attempts";
 import { previewImport, commitImport } from "@/server/services/importer";
 import { loadQuestion } from "@/server/services/questions";
 import { topicStats, readiness } from "@/server/services/stats";
+import { updateStudyProfile, readStudyProfile } from "@/server/services/profile";
 import { TOPICS } from "@/domain/exam/taxonomy";
 
 // Brief v1.1 F2: HSL-01 (revisi historis), penanda revisi cacat, kesiapan bersih.
@@ -68,9 +69,94 @@ describe("HSL-01: attempt lama membaca revisi yang tercatat, bukan revisi aktif"
     saveResponse(db, userId, att.attemptId, 0, { optionId: key1 as "a", flagged: false, confidence: null, expectedRevision: 0, requestId: "hsl01-save-1" });
     const fin = finalizeAttempt(db, userId, att.attemptId);
     expect(fin.result.total).toBe(5);
-    const review = getItem(db, userId, att.attemptId, 0);
+    const review = getItem(db, userId, att.attemptId, 0) as { correctOptionId?: string; stem: string };
     expect(review.correctOptionId).toBe(key1);
     expect(review.stem).toBe(oldStem);
+  });
+});
+
+describe("kontrak simpan CAT-02/CAT-03 (Brief v1.1 F2)", () => {
+  it("retry requestId sama: revisi naik sekali; isi/posisi berbeda -> 409; kolom tak dikirim dipertahankan", () => {
+    const att = createAttempt(db, userId, { mode: "practice", topicId: "tiu.perbandingan", count: 3 });
+    const first = saveResponse(db, userId, att.attemptId, 0, { optionId: "a", flagged: true, expectedRevision: 0, requestId: "cat02-req-1" });
+    expect(first).toMatchObject({ revision: 1, duplicate: false, optionId: "a", flagged: true });
+
+    // Retry identik (respons hilang di jaringan): tidak menaikkan revisi lagi.
+    const replay = saveResponse(db, userId, att.attemptId, 0, { optionId: "a", flagged: true, expectedRevision: 0, requestId: "cat02-req-1" });
+    expect(replay).toMatchObject({ revision: 1, duplicate: true, optionId: "a", flagged: true });
+
+    // requestId sama, isi berbeda -> 409.
+    expect(() =>
+      saveResponse(db, userId, att.attemptId, 0, { optionId: "b", flagged: true, expectedRevision: 0, requestId: "cat02-req-1" }),
+    ).toThrowError(expect.objectContaining({ code: "REQUEST_ID_REUSED", status: 409 }));
+    // requestId sama, posisi berbeda -> 409.
+    expect(() =>
+      saveResponse(db, userId, att.attemptId, 1, { optionId: "a", flagged: true, expectedRevision: 0, requestId: "cat02-req-1" }),
+    ).toThrowError(expect.objectContaining({ code: "REQUEST_ID_REUSED", status: 409 }));
+
+    // Kolom yang tidak dikirim dipertahankan (flagged tetap true), null eksplisit mengosongkan.
+    const second = saveResponse(db, userId, att.attemptId, 0, { optionId: "c", expectedRevision: 1, requestId: "cat02-req-2" });
+    expect(second).toMatchObject({ revision: 2, optionId: "c", flagged: true });
+    const third = saveResponse(db, userId, att.attemptId, 0, { optionId: null, expectedRevision: 2, requestId: "cat02-req-3" });
+    expect(third).toMatchObject({ revision: 3, optionId: null, flagged: true });
+
+    // Konflik revisi basi: 409 membawa keadaan kanonik server.
+    try {
+      saveResponse(db, userId, att.attemptId, 0, { optionId: "d", expectedRevision: 0, requestId: "cat02-req-4" });
+      expect.unreachable("seharusnya konflik");
+    } catch (e) {
+      const err = e as ServiceError;
+      expect(err.code).toBe("CONFLICT");
+      expect(err.details).toMatchObject({ currentRevision: 3, savedOptionId: null, savedFlagged: true });
+    }
+  });
+
+  it("CAT-03: simpan tepat sebelum tenggat diterima; pada tenggat ditolak 410; submit ganda identik", () => {
+    const att = createAttempt(db, userId, { mode: "diagnostic" });
+    const item0 = getItem(db, userId, att.attemptId, 0);
+    const saved = saveResponse(db, userId, att.attemptId, 0, { optionId: "a", expectedRevision: 0, requestId: "cat03-req-1" });
+    expect(saved.revision).toBe(1);
+    // Geser tenggat ke masa lalu: mutasi baru harus 410 dan attempt terfinalisasi dari jawaban tersimpan.
+    db.prepare("UPDATE attempts SET deadline_at=? WHERE id=?").run(new Date(Date.now() - 1000).toISOString(), att.attemptId);
+    expect(() =>
+      saveResponse(db, userId, att.attemptId, 1, { optionId: "b", expectedRevision: 0, requestId: "cat03-req-2" }),
+    ).toThrowError(expect.objectContaining({ code: "EXPIRED", status: 410 }));
+    // Replay requestId yang sudah tersimpan tetap mengembalikan bukti lama walau sudah lewat tenggat.
+    const replay = saveResponse(db, userId, att.attemptId, 0, { optionId: "a", expectedRevision: 0, requestId: "cat03-req-1" });
+    expect(replay).toMatchObject({ duplicate: true, optionId: "a" });
+    const fin1 = finalizeAttempt(db, userId, att.attemptId);
+    const fin2 = finalizeAttempt(db, userId, att.attemptId);
+    expect(fin2.alreadySubmitted).toBe(true);
+    expect(fin2.result).toEqual(fin1.result);
+    expect(item0.questionId).toBeTruthy();
+  });
+});
+
+describe("Pengaturan SET-01/SET-02 (Brief v1.1 F2)", () => {
+  it("SET-01: perubahan tersimpan kanonik dan terbaca ulang; examDate null mengosongkan", () => {
+    const created = updateStudyProfile(db, userId, {
+      startDate: "2026-12-01", examDate: "2027-01-14", dailyMinutes: 150,
+      targetTotal: 470, targetSection: { TWK: 120, TIU: 150, TKP: 200 }, thresholdKind: "general",
+    });
+    expect(created.dailyMinutes).toBe(150);
+    const updated = updateStudyProfile(db, userId, { dailyMinutes: 60, targetTotal: 450, examDate: "2027-01-10" });
+    expect(updated).toMatchObject({ dailyMinutes: 60, targetTotal: 450, examDate: "2027-01-10", startDate: "2026-12-01" });
+    const reread = readStudyProfile(db, userId)!;
+    expect(reread.dailyMinutes).toBe(60);
+    expect(reread.targetSection).toEqual({ TWK: 120, TIU: 150, TKP: 200 });
+    const cleared = updateStudyProfile(db, userId, { examDate: null });
+    expect(cleared.examDate).toBeNull();
+  });
+
+  it("SET-02: 30 Februari, target TIU 176, dan ujian sebelum mulai ditolak tanpa simpan sebagian", () => {
+    const before = readStudyProfile(db, userId)!;
+    expect(() => updateStudyProfile(db, userId, { startDate: "2027-02-30" })).toThrowError();
+    expect(() => updateStudyProfile(db, userId, { targetSection: { TWK: 120, TIU: 176, TKP: 200 } })).toThrowError();
+    expect(() => updateStudyProfile(db, userId, { examDate: "2026-11-01" })).toThrowError(
+      expect.objectContaining({ code: "VALIDATION", status: 422 }),
+    );
+    expect(() => updateStudyProfile(db, userId, { timezone: "Asia/Jakarta" } as Record<string, unknown>)).toThrowError();
+    expect(readStudyProfile(db, userId)).toEqual(before);
   });
 });
 

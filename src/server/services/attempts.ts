@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { createHash } from "node:crypto";
 import { newId } from "../auth/password";
 import { loadQuestion, loadQuestionRevision, listApprovedIds } from "./questions";
 import { PROFILE_GENERAL, type ThresholdKind } from "@/domain/exam/profile";
@@ -281,21 +282,62 @@ export function getItem(d: Database.Database, userId: string, attemptId: string,
   };
 }
 
+export interface SaveInput {
+  optionId?: string | null;
+  flagged?: boolean;
+  confidence?: number | null;
+  expectedRevision: number;
+  requestId: string;
+}
+
+/** Hash isi mutasi untuk mengikat requestId ke payload-nya (Brief v1.1 F2). */
+function savePayloadHash(attemptId: string, position: number, input: SaveInput): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        a: attemptId,
+        p: position,
+        o: input.optionId === undefined ? "∅" : input.optionId,
+        f: input.flagged === undefined ? "∅" : input.flagged,
+        c: input.confidence === undefined ? "∅" : input.confidence,
+      }),
+    )
+    .digest("hex");
+}
+
 export function saveResponse(
   d: Database.Database,
   userId: string,
   attemptId: string,
   position: number,
-  input: { optionId: string | null; flagged?: boolean; confidence?: number | null; expectedRevision: number; requestId: string },
+  input: SaveInput,
 ) {
   const att = getAttemptRow(d, userId, attemptId);
-  // Idempotensi: requestId yang sama mengembalikan hasil yang sama.
-  const seen = d.prepare("SELECT id FROM response_events WHERE user_id=? AND request_id=?").get(userId, input.requestId);
   const resp = d.prepare("SELECT * FROM responses WHERE attempt_id=? AND position=?").get(attemptId, position) as
-    | { response_revision: number; checked: number; selected_option_id: string | null }
+    | { response_revision: number; checked: number; selected_option_id: string | null; flagged: number; confidence: number | null }
     | undefined;
   if (!resp) throw new ServiceError("NOT_FOUND", 404, "Posisi tidak ditemukan");
-  if (seen) return { revision: resp.response_revision, saved: true, duplicate: true };
+  const confirmed = () => ({
+    revision: resp.response_revision,
+    optionId: resp.selected_option_id,
+    flagged: resp.flagged === 1,
+    confidence: resp.confidence,
+  });
+  // Idempotensi terikat isi: requestId yang sama + isi yang sama mengembalikan
+  // keadaan kanonik tanpa mutasi baru — termasuk setelah attempt berakhir.
+  // requestId yang sama untuk posisi/isi berbeda ditolak 409.
+  const seen = d
+    .prepare("SELECT attempt_id, position, payload_hash FROM response_events WHERE user_id=? AND request_id=?")
+    .get(userId, input.requestId) as { attempt_id: string; position: number; payload_hash: string | null } | undefined;
+  if (seen) {
+    if (seen.attempt_id !== attemptId || seen.position !== position) {
+      throw new ServiceError("REQUEST_ID_REUSED", 409, "requestId sudah dipakai untuk posisi lain.", confirmed());
+    }
+    if (seen.payload_hash && seen.payload_hash !== savePayloadHash(attemptId, position, input)) {
+      throw new ServiceError("REQUEST_ID_REUSED", 409, "requestId sudah dipakai dengan isi yang berbeda.", confirmed());
+    }
+    return { ...confirmed(), saved: true, duplicate: true };
+  }
   if (att.status !== "active") throw new ServiceError("EXPIRED", 410, "Attempt sudah berakhir");
   if (att.deadline_at && new Date(att.deadline_at).getTime() <= Date.now()) {
     finalizeAttempt(d, userId, attemptId);
@@ -303,18 +345,33 @@ export function saveResponse(
   }
   if (resp.checked === 1) throw new ServiceError("CONFLICT", 409, "Jawaban sudah dikunci oleh pengecekan latihan");
   if (input.expectedRevision !== resp.response_revision) {
-    throw new ServiceError("CONFLICT", 409, "Versi jawaban berubah. Muat ulang posisi ini.", { currentRevision: resp.response_revision, savedOptionId: resp.selected_option_id });
+    throw new ServiceError("CONFLICT", 409, "Versi jawaban berubah. Muat ulang posisi ini.", {
+      currentRevision: resp.response_revision,
+      savedOptionId: resp.selected_option_id,
+      savedFlagged: resp.flagged === 1,
+      savedConfidence: resp.confidence,
+    });
   }
+  // Semantik kolom: tidak dikirim = dipertahankan; null eksplisit = dikosongkan.
+  const nextOption = input.optionId === undefined ? resp.selected_option_id : input.optionId;
+  const nextFlagged = input.flagged === undefined ? resp.flagged === 1 : input.flagged;
+  const nextConfidence = input.confidence === undefined ? resp.confidence : input.confidence;
   const newRev = resp.response_revision + 1;
+  const nowIso = new Date().toISOString();
   d.transaction(() => {
-    d.prepare(
-      "UPDATE responses SET selected_option_id=?, flagged=?, confidence=?, response_revision=?, first_seen_at=COALESCE(first_seen_at,?), updated_at=? WHERE attempt_id=? AND position=?",
-    ).run(input.optionId, input.flagged ? 1 : 0, input.confidence ?? null, newRev, new Date().toISOString(), new Date().toISOString(), attemptId, position);
-    d.prepare("INSERT INTO response_events(id, user_id, attempt_id, position, request_id, event_type, created_at) VALUES (?,?,?,?,?, 'save', ?)").run(
-      newId("evt_"), userId, attemptId, position, input.requestId, new Date().toISOString(),
+    const upd = d
+      .prepare(
+        "UPDATE responses SET selected_option_id=?, flagged=?, confidence=?, response_revision=?, first_seen_at=COALESCE(first_seen_at,?), updated_at=? WHERE attempt_id=? AND position=? AND response_revision=?",
+      )
+      .run(nextOption, nextFlagged ? 1 : 0, nextConfidence, newRev, nowIso, nowIso, attemptId, position, input.expectedRevision);
+    if (upd.changes === 0) {
+      throw new ServiceError("CONFLICT", 409, "Versi jawaban berubah. Muat ulang posisi ini.", { currentRevision: resp.response_revision });
+    }
+    d.prepare("INSERT INTO response_events(id, user_id, attempt_id, position, request_id, event_type, payload_hash, created_at) VALUES (?,?,?,?,?, 'save', ?, ?)").run(
+      newId("evt_"), userId, attemptId, position, input.requestId, savePayloadHash(attemptId, position, input), nowIso,
     );
   })();
-  return { revision: newRev, saved: true, duplicate: false };
+  return { revision: newRev, saved: true, duplicate: false, optionId: nextOption, flagged: nextFlagged, confidence: nextConfidence };
 }
 
 export function markHint(d: Database.Database, userId: string, attemptId: string, position: number): void {

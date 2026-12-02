@@ -14,7 +14,7 @@ interface Meta {
   navigator: Nav[];
 }
 interface Item {
-  position: number; questionId: string; section: string; topicId: string; stem: string;
+  position: number; questionId: string; revision?: number; historyLimited?: boolean; section: string; topicId: string; stem: string;
   options: { id: string; text: string }[];
   selectedOptionId: string | null; flagged: boolean; confidence: number | null; hintUsed: boolean;
   checked: boolean; responseRevision: number; status: string;
@@ -22,6 +22,10 @@ interface Item {
   explanation?: string; optionRationales?: Record<string, string>; earnedPoints?: number | null;
   sourceRefs?: { sourceId: string; locator: string }[];
 }
+
+interface Confirmed { optionId: string | null; flagged: boolean; confidence: number | null; revision: number }
+interface Intent { optionId: string | null; flagged: boolean; confidence: number | null; requestId: string }
+interface SaveResult { revision: number; saved: boolean; duplicate: boolean; optionId: string | null; flagged: boolean; confidence: number | null }
 
 function fmt(sec: number) {
   const s = Math.max(0, sec);
@@ -36,9 +40,16 @@ export default function Runner({ attemptId }: { attemptId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
   const itemLoadRef = useRef(0);
+  // Antrean simpan per posisi (Brief v1.1 F2, CAT-01/02): niat terbaru per posisi,
+  // paling banyak satu mutasi aktif per posisi, retry memakai requestId yang sama.
+  const confirmedRef = useRef(new Map<number, Confirmed>());
+  const desiredRef = useRef(new Map<number, Intent>());
+  const inflightRef = useRef(new Map<number, Promise<void>>());
+  const failedRef = useRef(new Set<number>());
+  const [pendingCount, setPendingCount] = useState(0);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [everSaved, setEverSaved] = useState(false);
   const [reportMsg, setReportMsg] = useState<string | null>(null);
   const offsetRef = useRef(0);
   const isPractice = meta?.mode === "practice" || meta?.mode === "review";
@@ -55,7 +66,12 @@ export default function Runner({ attemptId }: { attemptId: string }) {
       const sequence = ++itemLoadRef.current;
       const it = await api<Item>(`/attempts/${attemptId}/items/${p}`);
       if (sequence === itemLoadRef.current) {
-        setItem(it);
+        const conf = confirmedRef.current.get(p);
+        if (!conf || it.responseRevision >= conf.revision) {
+          confirmedRef.current.set(p, { optionId: it.selectedOptionId, flagged: it.flagged, confidence: it.confidence, revision: it.responseRevision });
+        }
+        const intent = desiredRef.current.get(p);
+        setItem(intent ? { ...it, selectedOptionId: intent.optionId, flagged: intent.flagged, confidence: intent.confidence } : it);
         setPos(p);
       }
     },
@@ -64,7 +80,13 @@ export default function Runner({ attemptId }: { attemptId: string }) {
 
   useEffect(() => {
     loadMeta()
-      .then(() => loadItem(0))
+      .then((m) => {
+        // Tautan langsung ke posisi soal (Brief v1.1): ?soal=N (mulai 1); tak sah -> soal pertama.
+        const raw = new URLSearchParams(window.location.search).get("soal");
+        const n = raw ? Number.parseInt(raw, 10) : NaN;
+        const start = Number.isInteger(n) && n >= 1 && n <= m.navigator.length ? n - 1 : 0;
+        return loadItem(start);
+      })
       .catch((e) => setError(e instanceof ApiError ? e.message : "Gagal memuat sesi"));
   }, [attemptId, loadMeta, loadItem]);
 
@@ -82,45 +104,140 @@ export default function Runner({ attemptId }: { attemptId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meta?.deadlineAt, meta?.status]);
 
-  async function save(optionId: string | null, extra?: { flagged?: boolean; confidence?: number | null }) {
-    if (!item || meta?.status !== "active" || savingRef.current) return;
-    savingRef.current = true;
-    setSaving(true);
+  function refreshPending() {
+    setPendingCount(desiredRef.current.size);
+    setSaveFailed(failedRef.current.size > 0);
+  }
+
+  /** Kirim niat terbaru per posisi sampai terkonfirmasi server; satu mutasi aktif per posisi. */
+  function drain(position: number): Promise<void> {
+    const existing = inflightRef.current.get(position);
+    if (existing) return existing;
+    const p = (async () => {
+      try {
+        while (true) {
+          const intent = desiredRef.current.get(position);
+          const conf = confirmedRef.current.get(position);
+          if (!intent || !conf) {
+            desiredRef.current.delete(position);
+            break;
+          }
+          if (intent.optionId === conf.optionId && intent.flagged === conf.flagged && intent.confidence === conf.confidence) {
+            desiredRef.current.delete(position);
+            break;
+          }
+          try {
+            const res = await api<SaveResult>(`/attempts/${attemptId}/items/${position}`, {
+              method: "PUT",
+              body: JSON.stringify({
+                optionId: intent.optionId,
+                flagged: intent.flagged,
+                confidence: intent.confidence,
+                expectedRevision: conf.revision,
+                requestId: intent.requestId,
+              }),
+            });
+            confirmedRef.current.set(position, { optionId: res.optionId, flagged: res.flagged, confidence: res.confidence, revision: res.revision });
+            setEverSaved(true);
+            failedRef.current.delete(position);
+            setItem((cur) =>
+              cur && cur.position === position && !desiredRef.current.has(position)
+                ? { ...cur, selectedOptionId: res.optionId, flagged: res.flagged, confidence: res.confidence, responseRevision: res.revision }
+                : cur,
+            );
+            setMeta((m) =>
+              m ? { ...m, navigator: m.navigator.map((n) => (n.position === position ? { ...n, answered: !!res.optionId, flagged: res.flagged } : n)) } : m,
+            );
+          } catch (e) {
+            if (e instanceof ApiError && e.status === 409) {
+              desiredRef.current.delete(position);
+              failedRef.current.delete(position);
+              setError("Jawaban tersimpan dari sesi lain dimuat ulang.");
+              await loadItem(position).catch(() => undefined);
+              break;
+            }
+            if (e instanceof ApiError && e.status === 410) {
+              router.replace(`/hasil/${attemptId}`);
+              return;
+            }
+            failedRef.current.add(position);
+            break; // niat dipertahankan; retry lewat tombol/online/kembali aktif
+          }
+        }
+      } finally {
+        inflightRef.current.delete(position);
+        refreshPending();
+      }
+    })();
+    inflightRef.current.set(position, p);
+    return p;
+  }
+  const drainRef = useRef(drain);
+  useEffect(() => {
+    drainRef.current = drain;
+  });
+
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (desiredRef.current.size > 0) e.preventDefault();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadMeta().catch(() => undefined);
+    };
+    const onOnline = () => {
+      for (const p of [...desiredRef.current.keys()]) void drainRef.current(p);
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [loadMeta]);
+
+  function retryFailed() {
     setError(null);
-    try {
-      const res = await api<{ revision: number }>(`/attempts/${attemptId}/items/${item.position}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          optionId,
-          flagged: extra?.flagged ?? item.flagged,
-          confidence: extra?.confidence !== undefined ? extra.confidence : item.confidence,
-          expectedRevision: item.responseRevision,
-          requestId: requestId(),
-        }),
-      });
-      setItem((current) => current?.position === item.position ? {
-        ...current,
-        selectedOptionId: optionId,
-        responseRevision: res.revision,
-        flagged: extra?.flagged ?? item.flagged,
-        confidence: extra?.confidence !== undefined ? extra.confidence : item.confidence,
-      } : current);
-      setMeta((m) => (m ? { ...m, navigator: m.navigator.map((n) => (n.position === item.position ? { ...n, answered: !!optionId, flagged: extra?.flagged ?? n.flagged } : n)) } : m));
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        await loadItem(item.position);
-        setError("Jawaban tersimpan dari sesi lain dimuat ulang.");
-      } else if (e instanceof ApiError && e.status === 410) {
-        router.replace(`/hasil/${attemptId}`);
-      } else setError(e instanceof ApiError ? e.message : "Jawaban belum tersimpan. Pilih ulang untuk mencoba lagi.");
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
+    for (const p of [...desiredRef.current.keys()]) void drain(p);
+  }
+
+  function save(optionId: string | null, extra?: { flagged?: boolean; confidence?: number | null }) {
+    if (!item || meta?.status !== "active" || item.checked) return;
+    const position = item.position;
+    const conf = confirmedRef.current.get(position);
+    const prev = desiredRef.current.get(position);
+    const base = prev ?? {
+      optionId: conf?.optionId ?? item.selectedOptionId,
+      flagged: conf?.flagged ?? item.flagged,
+      confidence: conf?.confidence ?? item.confidence,
+      requestId: "",
+    };
+    const next: Intent = {
+      optionId,
+      flagged: extra?.flagged !== undefined ? extra.flagged : base.flagged,
+      confidence: extra?.confidence !== undefined ? extra.confidence : base.confidence,
+      requestId: base.requestId,
+    };
+    if (!next.requestId || next.optionId !== base.optionId || next.flagged !== base.flagged || next.confidence !== base.confidence) {
+      next.requestId = requestId();
     }
+    desiredRef.current.set(position, next);
+    failedRef.current.delete(position);
+    setItem((c) => (c && c.position === position ? { ...c, selectedOptionId: next.optionId, flagged: next.flagged, confidence: next.confidence } : c));
+    setMeta((m) => (m ? { ...m, navigator: m.navigator.map((n) => (n.position === position ? { ...n, answered: !!next.optionId, flagged: next.flagged } : n)) } : m));
+    refreshPending();
+    void drain(position);
   }
 
   async function check() {
     if (!item) return;
+    // Periksa hanya memakai jawaban yang sudah terkonfirmasi server (Brief v1.1).
+    if (desiredRef.current.has(item.position)) await drain(item.position);
+    if (desiredRef.current.has(item.position)) {
+      setError("Jawaban belum tersimpan. Periksa koneksi, coba simpan lagi, lalu periksa.");
+      return;
+    }
     try {
       const res = await api<{ item: Item }>(`/attempts/${attemptId}/items/${item.position}/check`, { method: "POST", body: "{}" });
       setItem(res.item);
@@ -147,7 +264,18 @@ export default function Runner({ attemptId }: { attemptId: string }) {
   }
 
   async function submit(expired = false) {
-    if (submitting || (!expired && savingRef.current)) return;
+    if (submitting) return;
+    if (!expired) {
+      // Usahakan mengirim semua perubahan tertunda lebih dulu (Brief v1.1 F2).
+      await Promise.all([...desiredRef.current.keys()].map((p) => drain(p)));
+      const pending = desiredRef.current.size;
+      const blank = meta ? meta.navigator.filter((n) => !n.answered).length : 0;
+      if (pending > 0) {
+        if (!window.confirm(`Masih ada ${pending} perubahan belum tersimpan${blank ? ` dan ${blank} soal kosong` : ""}. Kirim jawaban yang sudah tersimpan?`)) return;
+      } else if (blank > 0) {
+        if (!window.confirm(`Masih ada ${blank} soal kosong. Kirim sekarang?`)) return;
+      }
+    }
     setSubmitting(true);
     try {
       await api(`/attempts/${attemptId}/submit`, { method: "POST", body: "{}" });
@@ -192,7 +320,7 @@ export default function Runner({ attemptId }: { attemptId: string }) {
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-lg font-bold leading-tight sm:text-xl">{title}</h1>
-            <p className="tnum mt-1 text-sm text-[#c4dadc]">Soal {pos + 1}/{total} · {item.section}<span role="status">{saving ? " · Menyimpan…" : ""}</span></p>
+            <p className="tnum mt-1 text-sm text-[#c4dadc]">Soal {pos + 1}/{total} · {item.section}<span role="status">{pendingCount > 0 ? (saveFailed ? " · Belum tersimpan" : " · Menyimpan…") : everSaved ? " · Tersimpan" : ""}</span></p>
           </div>
           {active && remaining != null && (
             <div className="shrink-0 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5">
@@ -214,6 +342,12 @@ export default function Runner({ attemptId }: { attemptId: string }) {
       </header>
 
       {error && <p role="alert" className="card mb-3 p-3 text-sm text-[var(--danger)]">{error}</p>}
+      {saveFailed && pendingCount > 0 && (
+        <p role="alert" className="card mb-3 flex flex-wrap items-center gap-2 p-3 text-sm text-[var(--danger)]">
+          {pendingCount} perubahan belum tersimpan.
+          <button className="btn btn-ghost text-sm" onClick={retryFailed}>Coba lagi</button>
+        </p>
+      )}
       {reportMsg && <p role="status" className="card mb-3 p-3 text-sm text-[var(--forest)]">{reportMsg}</p>}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(250px,0.42fr)]">
@@ -221,6 +355,7 @@ export default function Runner({ attemptId }: { attemptId: string }) {
           <section className="card p-4 sm:p-6" aria-label={"Soal " + (pos + 1)}>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="chip">{topic}</span>
+              {item.historyLimited && <span className="chip">Revisi historis terbatas</span>}
               {meta.profile.nonstandard && <span className="chip">Nonstandar</span>}
               {meta.freshness === "repeat" && <span className="chip">Pengulangan</span>}
             </div>
@@ -236,7 +371,7 @@ export default function Runner({ attemptId }: { attemptId: string }) {
                     key={option.id}
                     role="radio"
                     aria-checked={selected}
-                    disabled={item.checked || !active || saving || submitting}
+                    disabled={item.checked || !active || submitting}
                     className={
                       "group flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors sm:px-4 "
                       + (wrong ? "border-[var(--danger)] bg-[#fff4f3] " : correct || selected ? "border-[var(--forest)] bg-[var(--tint)] " : "border-[var(--border)] bg-[var(--surface)] enabled:hover:border-[var(--forest)] ")
@@ -284,7 +419,7 @@ export default function Runner({ attemptId }: { attemptId: string }) {
             <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
               {active && !item.checked && (
                 <>
-                  <button className="btn btn-ghost text-sm" onClick={() => save(item.selectedOptionId, { flagged: !item.flagged })} disabled={saving || submitting} aria-pressed={item.flagged}>
+                  <button className="btn btn-ghost text-sm" onClick={() => save(item.selectedOptionId, { flagged: !item.flagged })} disabled={submitting} aria-pressed={item.flagged}>
                     <Icon name="flag" /> {item.flagged ? "Ditandai" : "Tandai"}
                   </button>
                   <label className="flex items-center gap-2 text-sm">
@@ -294,7 +429,7 @@ export default function Runner({ attemptId }: { attemptId: string }) {
                       value={item.confidence ?? ""}
                       onChange={(e) => save(item.selectedOptionId, { confidence: e.target.value ? Number(e.target.value) : null })}
                       aria-label="Tingkat keyakinan 1 sampai 5"
-                      disabled={saving || submitting}
+                      disabled={submitting}
                     >
                       <option value="">—</option>
                       {[1, 2, 3, 4, 5].map((number) => <option key={number} value={number}>{number}</option>)}
@@ -305,7 +440,7 @@ export default function Runner({ attemptId }: { attemptId: string }) {
               {isPractice && !item.checked && active && (
                 <>
                   <button className="btn btn-ghost text-sm" onClick={hint}>Petunjuk</button>
-                  <button className="btn btn-primary text-sm" onClick={check} disabled={!item.selectedOptionId || saving || submitting}>Periksa jawaban</button>
+                  <button className="btn btn-primary text-sm" onClick={check} disabled={!item.selectedOptionId || submitting}>Periksa jawaban</button>
                 </>
               )}
               <button className="btn btn-ghost text-sm" onClick={report}>Laporkan soal</button>
@@ -313,11 +448,11 @@ export default function Runner({ attemptId }: { attemptId: string }) {
           </section>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <button className="btn btn-ghost" disabled={pos === 0 || saving || submitting} onClick={() => loadItem(pos - 1)}>← Sebelumnya</button>
+            <button className="btn btn-ghost" disabled={pos === 0 || submitting} onClick={() => loadItem(pos - 1)}>← Sebelumnya</button>
             {pos < total - 1 ? (
-              <button className="btn btn-primary" disabled={saving || submitting} onClick={() => loadItem(pos + 1)}>Berikutnya <Icon name="arrow" /></button>
+              <button className="btn btn-primary" disabled={submitting} onClick={() => loadItem(pos + 1)}>Berikutnya <Icon name="arrow" /></button>
             ) : active ? (
-              <button className="btn btn-primary" onClick={() => submit()} disabled={submitting || saving}>{submitting ? "Mengirim…" : "Selesaikan & kirim"}</button>
+              <button className="btn btn-primary" onClick={() => submit()} disabled={submitting}>{submitting ? "Mengirim…" : "Selesaikan & kirim"}</button>
             ) : (
               <Link className="btn btn-primary" href={"/hasil/" + attemptId}>Lihat hasil</Link>
             )}
@@ -333,10 +468,10 @@ export default function Runner({ attemptId }: { attemptId: string }) {
             </div>
           </div>
           {active && !isPractice && (
-            <button className="btn btn-primary mt-4 w-full justify-center" onClick={() => submit()} disabled={submitting || saving}>Kirim sekarang</button>
+            <button className="btn btn-primary mt-4 w-full justify-center" onClick={() => submit()} disabled={submitting}>Kirim sekarang</button>
           )}
           {active && isPractice && (
-            <button className="btn btn-ghost mt-4 w-full justify-center" onClick={() => submit()} disabled={submitting || saving}>Akhiri sesi latihan</button>
+            <button className="btn btn-ghost mt-4 w-full justify-center" onClick={() => submit()} disabled={submitting}>Akhiri sesi latihan</button>
           )}
           <div className="mt-4 space-y-3 lg:max-h-[50vh] lg:overflow-auto lg:p-1">
             {sections.map((section) => (
@@ -346,7 +481,7 @@ export default function Runner({ attemptId }: { attemptId: string }) {
                   {meta.navigator.filter((question) => question.section === section).map((question) => (
                     <button
                       key={question.position}
-                      disabled={saving || submitting}
+                      disabled={submitting}
                       onClick={() => loadItem(question.position)}
                       aria-current={question.position === pos ? "step" : undefined}
                       aria-label={"Soal " + (question.position + 1) + (question.answered ? ", terjawab" : "") + (question.flagged ? ", ditandai" : "")}
@@ -369,7 +504,7 @@ export default function Runner({ attemptId }: { attemptId: string }) {
       </div>
 
       <p className="muted mt-3 hidden text-xs sm:block">Pintasan keyboard: 1–5 untuk memilih opsi, panah kiri atau kanan untuk berpindah.</p>
-      <KeyboardNav onDigit={(digit) => { const option = item.options[digit - 1]; if (option && !item.checked) save(option.id); }} onPrev={() => !savingRef.current && pos > 0 && loadItem(pos - 1)} onNext={() => !savingRef.current && pos < total - 1 && loadItem(pos + 1)} />
+      <KeyboardNav onDigit={(digit) => { const option = item.options[digit - 1]; if (option && !item.checked) save(option.id); }} onPrev={() => pos > 0 && loadItem(pos - 1)} onNext={() => pos < total - 1 && loadItem(pos + 1)} />
     </div>
   );
 }

@@ -14,7 +14,11 @@ interface ResultData {
     blank: number;
     byTopic: Record<string, { earned: number; max: number; n: number }>;
   };
-  threshold: { status: string; label: string };
+  threshold: { status: string; label: string } | null;
+  thresholdApplicable?: boolean;
+  standardComposition?: boolean;
+  maxTotal?: number;
+  maxBySection?: Record<string, number>;
   nonstandard: boolean;
   freshness: string;
   mode: string;
@@ -46,8 +50,9 @@ export default function ResultPage({ params }: { params: Promise<{ id: string }>
     count: data.items.filter((item) => item.section === section).length,
     score: data.result.bySection[section] ?? 0,
   }));
-  const fullFormat = (data.mode === "cat" || data.mode === "diagnostic")
-    && !data.nonstandard && sections.every(({ section, count }) => count === SECTION_COUNTS[section]);
+  const fullFormat = data.thresholdApplicable ?? ((data.mode === "cat" || data.mode === "diagnostic")
+    && !data.nonstandard && sections.every(({ section, count }) => count === SECTION_COUNTS[section]));
+  const examMode = data.mode === "cat" || data.mode === "diagnostic";
   const corrections = data.items.filter((item) => (item.earned_points ?? 0) < 5);
   const title = data.mode === "cat" ? "Hasil CAT" : data.mode === "diagnostic" ? "Hasil diagnostik"
     : data.mode === "review" ? "Hasil pengulangan" : "Hasil latihan";
@@ -66,8 +71,10 @@ export default function ResultPage({ params }: { params: Promise<{ id: string }>
           <p className="tnum mt-1 text-5xl leading-tight font-bold sm:text-6xl">
             {data.result.total}<span className="ml-2 text-xl font-medium text-[#c5ded6]">/ {data.items.length * 5}</span>
           </p>
-          {fullFormat && <p className="mt-2 font-semibold">{data.threshold.label}</p>}
-          {data.qualityFlag && <p className="mt-2 text-sm text-[#c5ded6]">Sesi ini memiliki catatan kualitas.</p>}
+          {fullFormat && data.threshold && <p className="mt-2 font-semibold">{data.threshold.label}</p>}
+          {examMode && !fullFormat && <p className="mt-2 text-sm text-[#c5ded6]">Nonstandar — ambang resmi tidak berlaku untuk komposisi sesi ini.</p>}
+          {data.qualityFlag === "defective_revision" && <p className="mt-2 text-sm text-[#c5ded6]">Sesi ini memakai revisi soal yang kemudian dikoreksi. Skor asal dipertahankan; sesi dikeluarkan dari metrik kesiapan.</p>}
+          {data.qualityFlag && data.qualityFlag !== "defective_revision" && <p className="mt-2 text-sm text-[#c5ded6]">Sesi ini memiliki catatan kualitas.</p>}
           {data.freshness === "repeat" && <p className="mt-2 text-sm text-[#c5ded6]">Mode pengulangan</p>}
           {data.nonstandard && <p className="mt-2 text-sm text-[#c5ded6]">Komposisi nonstandar</p>}
         </div>
@@ -102,9 +109,11 @@ export default function ResultPage({ params }: { params: Promise<{ id: string }>
           <p className="muted mt-1 text-sm">{corrections.length ? corrections.length + " soal dengan skor di bawah maksimum." : "Semua soal mendapat skor penuh."}</p>
           <ul className="mt-3 divide-y divide-[var(--border)]">
             {corrections.slice(0, 30).map((item) => (
-              <li key={item.position} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
-                <span>Soal {item.position + 1} · {TOPIC_BY_ID.get(item.topic_id)?.label ?? item.section}</span>
-                <span className="tnum font-semibold">{item.earned_points ?? 0} / 5</span>
+              <li key={item.position} className="py-3 text-sm">
+                <Link className="flex flex-wrap justify-between gap-2 hover:underline" href={"/latihan/" + id + "?soal=" + (item.position + 1)}>
+                  <span>Soal {item.position + 1} · {TOPIC_BY_ID.get(item.topic_id)?.label ?? item.section}</span>
+                  <span className="tnum font-semibold">{item.earned_points ?? 0} / 5</span>
+                </Link>
               </li>
             ))}
           </ul>

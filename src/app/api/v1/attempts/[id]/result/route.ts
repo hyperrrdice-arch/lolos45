@@ -21,10 +21,23 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
          JOIN question_revisions s ON s.question_id=ai.question_id AND s.revision=ai.revision
          WHERE ai.attempt_id=? ORDER BY ai.position`,
       )
-      .all(id);
+      .all(id) as { position: number; section: string }[];
+    // Skala hasil mengikuti sesi (Brief v1.1 F2, HSL-02): maksimum = 5 x jumlah
+    // item per seksi; ambang resmi hanya untuk CAT/diagnostik berkomposisi
+    // standar lengkap (30/35/45) dan tidak nonstandar.
+    const counts: Record<string, number> = {};
+    for (const it of items) counts[it.section] = (counts[it.section] ?? 0) + 1;
+    const maxBySection = Object.fromEntries(Object.entries(counts).map(([s, n]) => [s, n * 5]));
+    const standardComposition = counts.TWK === 30 && counts.TIU === 35 && counts.TKP === 45;
+    const thresholdApplicable =
+      (att.mode === "cat" || att.mode === "diagnostic") && standardComposition && !profile.nonstandard;
     return NextResponse.json({
       result,
-      threshold: evaluateThreshold(profile.thresholdKind ?? "general", result.bySection),
+      threshold: thresholdApplicable ? evaluateThreshold(profile.thresholdKind ?? "general", result.bySection) : null,
+      thresholdApplicable,
+      standardComposition,
+      maxTotal: items.length * 5,
+      maxBySection,
       nonstandard: !!profile.nonstandard,
       freshness: att.freshness,
       mode: att.mode,

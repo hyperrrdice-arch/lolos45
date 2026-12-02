@@ -6,7 +6,7 @@ import { getItem, saveResponse } from "@/server/services/attempts";
 
 const SaveSchema = z
   .object({
-    optionId: z.enum(["a", "b", "c", "d", "e"]).nullable(),
+    optionId: z.enum(["a", "b", "c", "d", "e"]).nullable().optional(),
     flagged: z.boolean().optional(),
     confidence: z.number().int().min(1).max(5).nullable().optional(),
     expectedRevision: z.number().int().min(0),

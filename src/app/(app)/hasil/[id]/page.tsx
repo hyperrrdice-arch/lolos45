@@ -1,89 +1,121 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api-client";
+import { TOPIC_BY_ID } from "@/domain/exam/taxonomy";
+import { Icon } from "@/components/Icon";
 
 interface ResultData {
-  result: { bySection: Record<string, number>; total: number; answered: number; blank: number; byTopic: Record<string, { earned: number; max: number; n: number }> };
+  result: {
+    bySection: Record<string, number>;
+    total: number;
+    answered: number;
+    blank: number;
+    byTopic: Record<string, { earned: number; max: number; n: number }>;
+  };
   threshold: { status: string; label: string };
-  nonstandard: boolean; freshness: string; mode: string; qualityFlag: string | null;
-  items: { position: number; question_id: string; selected_option_id: string | null; earned_points: number | null; topic_id: string; section: string }[];
+  nonstandard: boolean;
+  freshness: string;
+  mode: string;
+  qualityFlag: string | null;
+  items: { position: number; earned_points: number | null; topic_id: string; section: string }[];
 }
-const MAX: Record<string, number> = { TWK: 150, TIU: 175, TKP: 225 };
-const TH: Record<string, number> = { TWK: 65, TIU: 80, TKP: 166 };
+
+const SECTION_COUNTS = { TWK: 30, TIU: 35, TKP: 45 } as const;
+const SECTIONS = ["TWK", "TIU", "TKP"] as const;
 
 export default function ResultPage({ params }: { params: Promise<{ id: string }> }) {
-  const [id, setId] = useState<string>("");
+  const [id, setId] = useState("");
   const [data, setData] = useState<ResultData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { params.then((p) => setId(p.id)); }, [params]);
+  useEffect(() => { params.then(({ id }) => setId(id)); }, [params]);
   useEffect(() => {
     if (!id) return;
-    api<ResultData>(`/attempts/${id}/result`).then(setData).catch((e) => setError(e instanceof ApiError ? e.message : "Hasil belum tersedia"));
+    api<ResultData>("/attempts/" + id + "/result")
+      .then(setData)
+      .catch((err) => setError(err instanceof ApiError ? err.message : "Hasil belum tersedia"));
   }, [id]);
 
-  if (error) return <p role="alert" style={{ color: "var(--danger)" }}>{error}</p>;
-  if (!data) return <p>Menghitung hasil…</p>;
-  const wrong = data.items.filter((i) => (i.earned_points ?? 0) < 5);
+  if (error) return <p role="alert" className="card p-5 text-[var(--danger)]">{error}</p>;
+  if (!data) return <p role="status" className="muted">Menghitung hasil…</p>;
+
+  const sections = SECTIONS.map((section) => ({
+    section,
+    count: data.items.filter((item) => item.section === section).length,
+    score: data.result.bySection[section] ?? 0,
+  }));
+  const fullFormat = (data.mode === "cat" || data.mode === "diagnostic")
+    && !data.nonstandard && sections.every(({ section, count }) => count === SECTION_COUNTS[section]);
+  const corrections = data.items.filter((item) => (item.earned_points ?? 0) < 5);
+  const title = data.mode === "cat" ? "Hasil CAT" : data.mode === "diagnostic" ? "Hasil diagnostik"
+    : data.mode === "review" ? "Hasil pengulangan" : "Hasil latihan";
 
   return (
     <div>
-      <h1 className="text-2xl font-extrabold">Hasil {data.mode === "cat" ? "CAT" : data.mode === "diagnostic" ? "diagnostik" : "latihan"}</h1>
-      <div className="mt-1 flex flex-wrap gap-2">
-        <span className="chip">{data.freshness === "fresh" ? "Sesi segar" : data.freshness === "repeat" ? "Pengulangan" : "Nonstandar"}</span>
-        {data.nonstandard && <span className="chip">Komposisi nonstandar</span>}
-        <span className="chip">Terjawab {data.result.answered} · kosong {data.result.blank}</span>
+      <header className="mb-6">
+        <h1 className="page-title">{title}</h1>
+        <p className="page-subtitle mt-2">{data.result.answered} terjawab · {data.result.blank} kosong</p>
+      </header>
+
+      <section className="dashboard-hero" aria-label="Skor total">
+        <div className="dashboard-hero-art" aria-hidden="true" />
+        <div className="dashboard-hero-copy">
+          <p className="text-sm font-semibold text-[#c5ded6]">Total skor latihan</p>
+          <p className="tnum mt-1 text-5xl leading-tight font-bold sm:text-6xl">
+            {data.result.total}<span className="ml-2 text-xl font-medium text-[#c5ded6]">/ {data.items.length * 5}</span>
+          </p>
+          {fullFormat && <p className="mt-2 font-semibold">{data.threshold.label}</p>}
+          {data.qualityFlag && <p className="mt-2 text-sm text-[#c5ded6]">Sesi ini memiliki catatan kualitas.</p>}
+          {data.freshness === "repeat" && <p className="mt-2 text-sm text-[#c5ded6]">Mode pengulangan</p>}
+          {data.nonstandard && <p className="mt-2 text-sm text-[#c5ded6]">Komposisi nonstandar</p>}
+        </div>
+      </section>
+
+      <dl className="mt-4 grid gap-3 sm:grid-cols-3" aria-label="Skor per seksi">
+        {sections.filter(({ count }) => count > 0).map(({ section, count, score }) => (
+          <div key={section} className="card p-4">
+            <dt className="muted text-sm font-semibold">{section}</dt>
+            <dd className="tnum mt-1 text-xl font-bold">{score} <span className="muted text-sm font-medium">/ {count * 5}</span></dd>
+            <dd className="mt-2">
+              <progress className="block h-2 w-full accent-[var(--forest)]" aria-label={"Skor " + section} max={count * 5} value={score} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
+        <section className="card min-w-0 p-5" aria-labelledby="result-topic">
+          <h2 id="result-topic" className="flex items-center gap-2 text-lg font-bold"><Icon name="chart" /> Skor per topik</h2>
+          <ul className="mt-3 divide-y divide-[var(--border)]">
+            {Object.entries(data.result.byTopic).map(([topic, summary]) => (
+              <li key={topic} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+                <span>{TOPIC_BY_ID.get(topic)?.label ?? topic}</span>
+                <span className="tnum font-semibold">{summary.earned} / {summary.max} · {summary.n} soal</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="card min-w-0 p-5" aria-labelledby="result-review">
+          <h2 id="result-review" className="flex items-center gap-2 text-lg font-bold"><Icon name="book" /> Tinjau jawaban</h2>
+          <p className="muted mt-1 text-sm">{corrections.length ? corrections.length + " soal dengan skor di bawah maksimum." : "Semua soal mendapat skor penuh."}</p>
+          <ul className="mt-3 divide-y divide-[var(--border)]">
+            {corrections.slice(0, 30).map((item) => (
+              <li key={item.position} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+                <span>Soal {item.position + 1} · {TOPIC_BY_ID.get(item.topic_id)?.label ?? item.section}</span>
+                <span className="tnum font-semibold">{item.earned_points ?? 0} / 5</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link className="btn btn-primary" href={"/latihan/" + id}>Buka pembahasan per soal</Link>
+            <Link className="btn btn-ghost" href="/review">Ke pengulangan</Link>
+          </div>
+        </section>
       </div>
-      <section className="card mt-4 p-5" aria-label="Skor total">
-        <p className="text-sm" style={{ color: "var(--muted)" }}>Total skor latihan</p>
-        <p className="tnum text-4xl font-extrabold">{data.result.total}<span className="text-lg font-semibold" style={{ color: "var(--muted)" }}>/550</span></p>
-        <p className="mt-1 font-semibold" style={{ color: data.threshold.status === "meets" ? "var(--forest)" : "var(--amber)" }}>{data.threshold.label}</p>
-        <p className="text-xs" style={{ color: "var(--muted)" }}>Label ini menilai ambang batas latihan saja. Kelulusan nyata ditentukan peringkat, kebutuhan formasi, dan tahap berikutnya.</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {(["TWK", "TIU", "TKP"] as const).map((s) => {
-            const v = data.result.bySection[s];
-            const pct = Math.min(100, (v / MAX[s]) * 100);
-            return (
-              <div key={s}>
-                <p className="tnum text-sm font-semibold">{s}: {v}/{MAX[s]} <span style={{ color: "var(--muted)" }}>(ambang {TH[s]})</span></p>
-                <div className="mt-1 h-2 rounded bg-[#E7EBE7]" role="img" aria-label={`${s} ${v} dari ${MAX[s]}`}>
-                  <div className="h-2 rounded" style={{ width: `${pct}%`, background: v >= TH[s] ? "var(--forest)" : "var(--amber)" }} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
 
-      <section className="mt-5" aria-label="Per topik">
-        <h2 className="text-lg font-bold">Per topik</h2>
-        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-          {Object.entries(data.result.byTopic).map(([topic, t]) => (
-            <li key={topic} className="card flex items-center justify-between p-3">
-              <span className="text-sm">{topic}</span>
-              <span className="tnum text-sm font-semibold">{t.earned}/{t.max} · {t.n} soal</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="mt-5" aria-label="Tinjau jawaban">
-        <h2 className="text-lg font-bold">Tinjau jawaban ({wrong.length} belum penuh)</h2>
-        <ul className="mt-2 flex flex-col gap-2">
-          {wrong.slice(0, 30).map((i) => (
-            <li key={i.position} className="card flex items-center justify-between p-3">
-              <span className="text-sm">Soal {i.position + 1} · {i.section} · {i.topic_id}</span>
-              <span className="tnum text-sm">{i.earned_points ?? 0}/5</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link className="btn btn-primary" href={`/latihan/${id}`}>Buka pembahasan per soal</Link>
-          <Link className="btn btn-ghost" href="/review">Ke pengulangan terjadwal</Link>
-          <Link className="btn btn-ghost" href="/">Kembali ke Hari Ini</Link>
-        </div>
-      </section>
+      <Link className="btn btn-ghost mt-5" href="/">Kembali ke Hari Ini</Link>
     </div>
   );
 }

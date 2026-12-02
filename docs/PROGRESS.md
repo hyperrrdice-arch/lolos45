@@ -56,6 +56,16 @@ Hasil clone repo `https://github.com/RokiFauziErenJaegar/jalurasn` kena flag *ex
 - README mengklaim 1.100 soal / 10 paket try out dan menyatakan soal dibuat mandiri; klaim ini **belum** diverifikasi hitungannya.
 Status sumber: `permission_needed`. Pertanyaan persetujuan sudah disampaikan ke pemilik di chat 2026-12-01 ±14:08 WIB; menunggu jawaban.
 
+## Brief Implementasi v1.1 (diterima 2026-12-03)
+
+Basis: `994afcf` · Branch: `feat/lolos45-v1-1`
+
+- **F0 Baseline — lulus.** Checkout bersih di 994afcf (sama dengan commit audit brief), branch kerja dibuat. Baseline: Node v24.22.1, unit 26/26, integrasi 6/6. Bank: 1.098 approved (belajar 883, cadangan 215: TWK 60/TIU 65/TKP 90).
+- **F1 Tampilan — lulus (lokal).** Patch lampiran brief (`lolos45-frontend.patch`, 12 file) diterapkan bersih setelah izin eksplisit pemilik: token navy/teal/paper di globals.css, Icon.tsx baru, AppShell, login, onboarding, Hari Ini, lobi+runner CAT, hasil, pengaturan, manifest. Verifikasi pada build yang sama: lint bersih, typecheck bersih, unit 26/26, integrasi 6/6, build produksi lulus, E2E Playwright 2/2, 7 screenshot diperbarui di `docs/screenshots/` (desain baru terverifikasi visual). Belum deploy ke produksi — menunggu F2 agar satu rilis gabungan.
+- **F2 P0 Ketepatan — belum dikerjakan.** Koreksi kunci generator (persen 001–012, kerja-bersama, analogi rotasi), pembacaan revisi historis, antrean simpan/retry CAT-01–04, skala hasil per sesi, DTO Pengaturan, cek patch dependensi.
+- **F3 P1 Alur belajar — belum.** Stok CAT per akun (famili+paparan), ikatan tugas→attempt, antrean review konsisten, anggaran planner.
+- **F4/F5 — belum.** Tiga paket CAT privat independen; program penuh PRD.
+
 ## Keputusan teknis
 
 - Versi: registry dicek 2026-12-01; dipilih kombinasi stabil teruji **Next 15.5.9, React 19, TypeScript 5.9, Zod 3.25, Vitest 3, Tailwind 4, better-sqlite3** (lockfile = bukti final). TS 7/Next 16 tersedia tetapi belum teruji untuk proyek ini.
@@ -64,6 +74,8 @@ Status sumber: `permission_needed`. Pertanyaan persetujuan sudah disampaikan ke 
 
 ## Next action (prioritas)
 
-1. Perbanyak holdout TIU (dan TWK/TKP) menuju cadangan PRD 770 soal agar >1 set CAT segar terjamin — jalur sah: pulihkan manual 4 soal ejaan JalurASN yang gugur gate, tulis soal orisinal baru, atau audit sumber D7 (belajar-cpns) seperti D1.
-2. Review manusia oleh pemilik atas sampel soal approved (Modul 110 + JalurASN 901 saat ini `ai_assisted`).
-3. ~~Di host tujuan: build image Docker~~ — selesai 2026-12-01 di VPS Sydney; deploy live lokal di VPS. Sisa M6: pemilik menambah DNS A `lolos45` → 95.111.219.93, membuat akun admin (`docker compose exec app npm run admin:create`), lalu verifikasi sertifikat + akses publik.
+1. **F2 P0 (Brief v1.1)** — koreksi kunci generator yang salah + revisi historis + kontrak simpan CAT; ini temuan yang memengaruhi skor di produksi.
+2. F3 P1 — stok CAT per akun, ikatan tugas→attempt, review konsisten, anggaran planner. Lalu F4 (tiga paket CAT privat) dan F5 (program penuh).
+3. Perbanyak holdout menuju cadangan PRD 770 soal (bagian dari F4/F5) — jalur sah: pulihkan manual 4 soal ejaan JalurASN yang gugur gate, tulis soal orisinal baru, atau audit sumber D7 (belajar-cpns) seperti D1.
+4. Review manusia oleh pemilik atas sampel soal approved (Modul 110 + JalurASN 901 saat ini `ai_assisted`).
+5. ~~Deploy + DNS + akun admin~~ — selesai 2026-12-01: situs publik live di https://lolos45.mhmdarandi.biz.id, akun admin pemilik aktif, repo publik `hyperrrdice-arch/lolos45`.

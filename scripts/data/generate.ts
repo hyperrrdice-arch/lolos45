@@ -41,6 +41,11 @@ function numDistractors(rng: () => number, answer: number, spread = [1, 2, 3, 5]
   return [...out].slice(0, 4);
 }
 
+// Pasangan kerja-bersama yang sudah dipakai dalam satu larian buildAll —
+// mencegah dua item identik (stem+opsi sama) dari pasangan yang terundi berulang.
+// Direset di awal buildAll(); pemakaian ulang diizinkan setelah semua pasangan habis.
+const usedWorkPairs = new Set<string>();
+
 const gens: { topicId: string; count: number; make: (rng: () => number, idx: number) => ReturnType<Gen> }[] = [
   {
     topicId: "tiu.perbandingan",
@@ -64,9 +69,12 @@ const gens: { topicId: string; count: number; make: (rng: () => number, idx: num
     topicId: "tiu.hitung",
     count: 12,
     make: (rng) => {
-      const p = 5 + Math.floor(rng() * 40); // persen
-      const base = 40 + Math.floor(rng() * 160);
-      const answer = Math.round((base * p) / 100);
+      // Koreksi Brief v1.1 F2: hasil WAJIB eksak (tanpa pembulatan tersembunyi).
+      // base kelipatan 20 dan p kelipatan 5 menjamin base*p habis dibagi 100.
+      const p = 5 + 5 * Math.floor(rng() * 9); // 5..45
+      const base = 40 + 20 * Math.floor(rng() * 9); // 40..200
+      if ((base * p) % 100 !== 0) throw new Error(`Persen tidak eksak: ${p}% dari ${base}`);
+      const answer = (base * p) / 100;
       const expl = `${p}% dari ${base} = ${base} × ${p}/100 = ${answer}.`;
       return {
         section: "TIU", topicId: "tiu.hitung", tags: ["generator", "persen"], difficulty: 1, estimatedSeconds: 45,
@@ -117,19 +125,38 @@ const gens: { topicId: string; count: number; make: (rng: () => number, idx: num
     count: 12,
     make: (rng, idx) => {
       if (idx % 2 === 0) {
-        // Kerja bersama
-        const a = 3 + Math.floor(rng() * 6);
-        const b = a + 2 + Math.floor(rng() * 6);
+        // Kerja bersama — Koreksi Brief v1.1 F2: pasangan dipilih agar a*b habis
+        // dibagi (a+b), sehingga hasilnya bilangan bulat eksak tanpa pembulatan.
+        // Konsumsi rng dijaga 2 panggilan (sama seperti versi lama) agar item
+        // diskon pada indeks ganjil tidak berubah parameternya.
+        const exactPairs: [number, number][] = [
+          [3, 6], [4, 12], [6, 12], [5, 20], [8, 24], [10, 15],
+          [9, 18], [12, 24], [4, 20], [15, 30], [6, 30], [14, 14 + 7],
+        ].filter(([x, y]) => (x * y) % (x + y) === 0 && x !== y) as [number, number][];
+        const pick = Math.floor(rng() * exactPairs.length);
+        rng(); // panggilan kedua diserap demi stabilitas aliran rng item berikutnya
+        let pairIdx = pick % exactPairs.length;
+        while (usedWorkPairs.has(exactPairs[pairIdx].join("/")) && usedWorkPairs.size < exactPairs.length) {
+          pairIdx = (pairIdx + 1) % exactPairs.length;
+        }
+        const [a, b] = exactPairs[pairIdx];
+        usedWorkPairs.add(`${a}/${b}`);
+        if ((a * b) % (a + b) !== 0) throw new Error(`Kerja bersama tidak eksak: ${a}, ${b}`);
         const together = (a * b) / (a + b);
-        const rounded = Math.round(together * 10) / 10;
-        const answer = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace(".", ",");
+        const answer = String(together);
         const expl = `Laju gabungan = 1/${a} + 1/${b} = ${(a + b)}/${a * b} bagian per hari, sehingga selesai dalam ${a * b}/${a + b} = ${answer} hari.`;
-        const distractors = [a, b, a + b, Math.round(together) + 2].map(String);
+        const dset = new Set<string>();
+        for (const cand of [a, b, a + b, together + 2, together - 1, together + 5, a + b + 3]) {
+          const s = String(cand);
+          if (cand > 0 && s !== answer) dset.add(s);
+          if (dset.size === 4) break;
+        }
+        if (dset.size !== 4) throw new Error(`Pengecoh kerja-bersama tidak cukup unik untuk ${a}, ${b}`);
         return {
           section: "TIU", topicId: "tiu.cerita", tags: ["generator", "kerja-bersama"], difficulty: 2, estimatedSeconds: 90,
           stem: `Pekerja A menyelesaikan suatu pekerjaan dalam ${a} hari dan pekerja B dalam ${b} hari. Jika bekerja bersama, pekerjaan selesai dalam ... hari.`,
           explanation: expl, optionScores: null,
-          ...buildOptions(rng, answer, [...new Set(distractors)].slice(0, 4).length === 4 ? [...new Set(distractors)] : [String(a), String(b), String(a + b), String(Math.max(1, Math.round(together) - 1))], expl),
+          ...buildOptions(rng, answer, [...dset], expl),
         };
       }
       const price = (10 + Math.floor(rng() * 40)) * 10000;
@@ -266,12 +293,18 @@ const gens: { topicId: string; count: number; make: (rng: () => number, idx: num
     topicId: "tiu.figural.analogi",
     count: 6,
     make: (rng, idx) => {
+      // Tabel arah independen untuk rotasi (Brief v1.1 F2): indeks +2 pada roda
+      // arah = rotasi 90° searah jarum jam. Kunci rotasi dihitung dari tabel ini,
+      // bukan ditulis tangan — pasangan lama ↑:→ = ←:↓ salah (yang benar ↑).
+      const dirs = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
+      const rot90cw = (x: string) => dirs[(dirs.indexOf(x) + 2) % 8];
+      const rotationPair: [string, string, string, string, string] = ["↑", rot90cw("↑"), "←", rot90cw("←"), "panah berputar 90° searah jarum jam"];
       const pairs: [string, string, string, string, string][] = [
         ["○", "●", "□", "■", "bentuk kosong menjadi terisi penuh"],
         ["△", "▲", "○", "●", "bentuk kosong menjadi terisi penuh"],
         ["□", "■", "△", "▲", "bentuk kosong menjadi terisi penuh"],
         ["●", "○", "■", "□", "bentuk terisi menjadi kosong (kebalikan)"],
-        ["↑", "→", "←", "↓", "panah berputar 90° searah jarum jam"],
+        rotationPair,
         ["○", "○○", "△", "△△", "jumlah bentuk menjadi dua kali lipat"],
       ];
       const [a, b, c, d, rule] = pairs[idx % pairs.length];
@@ -313,7 +346,8 @@ const gens: { topicId: string; count: number; make: (rng: () => number, idx: num
   },
 ];
 
-function main() {
+export function buildAll(): Question[] {
+  usedWorkPairs.clear();
   const out: Question[] = [];
   let counter = 0;
   for (const g of gens) {
@@ -339,9 +373,16 @@ function main() {
       out.push(q);
     }
   }
+  return out;
+}
+
+export { gens };
+
+function main() {
+  const out = buildAll();
   fs.writeFileSync("data/approved/generated-tiu.jsonl", out.map((q) => JSON.stringify(q)).join("\n") + "\n");
   const bySplit = out.reduce<Record<string, number>>((acc, q) => ((acc[q.split] = (acc[q.split] ?? 0) + 1), acc), {});
   console.log(JSON.stringify({ generated: out.length, bySplit }, null, 2));
 }
 
-main();
+if (process.argv[1] && process.argv[1].endsWith("generate.ts")) main();

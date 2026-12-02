@@ -25,7 +25,9 @@ test("alur belajar inti", async ({ page }) => {
   await page.getByRole("button", { name: /Diagnostik 110 soal/ }).click();
   await page.waitForURL(/\/latihan\//, { timeout: 20000 });
   await expect(page.getByText(/Soal 1\/110/)).toBeVisible();
-  // Jawab soal pertama lalu kirim.
+  // Jawab soal pertama lalu kirim. Sejak Brief v1.1 F2, submit manual meminta
+  // konfirmasi berisi jumlah soal kosong — dialog-nya diterima di sini.
+  page.on("dialog", (dialog) => void dialog.accept());
   await page.getByRole("radio").first().click();
   await page.getByRole("button", { name: "Kirim sekarang" }).click();
   await page.waitForURL(/\/hasil\//, { timeout: 20000 });

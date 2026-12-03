@@ -59,4 +59,5 @@ Catatan: Dockerfile ditulis dan di-review, tetapi **build image belum diverifika
 - `docs/ARCHITECTURE.md` — arsitektur & keputusan
 - `docs/RUNBOOK.md` — operasi, backup, pemulihan, troubleshooting
 - `docs/QA.md` — cakupan tes & hasil
+- `docs/SKB_CONTRIBUTING.md` — panduan kontributor menambah track SKB per jabatan (dossier, registry sumber, impor → review → approve)
 - `reports/bank-quality.md` — kualitas bank soal terukur

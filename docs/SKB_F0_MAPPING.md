@@ -84,6 +84,38 @@ pemilihan pemilik), simulasi profil jabatan terverifikasi (F3), tutor SKB
 - Bukti tiga klaim (keberadaan jabatan, cakupan materi, klasifikasi format
   CAT) akan dicatat terpisah per target di F2.
 
+### Pembaruan F2 (2026-12-04): keputusan pemilik menyimpang dari brief
+
+Pemilik memutuskan pada 2026-12-04 01:23 WIB — **final, menggantikan pilot
+satu jabatan di atas**:
+
+1. **Track "SKB Umum" berlabel Pengayaan** menjadi konten pilot F2: materi +
+   latihan kompetensi lintas jabatan, seluruhnya **orisinal/redistributable**,
+   dilabeli Pengayaan di data dan UI, **bukan** kisi-kisi resmi jabatan atau
+   instansi mana pun. Track ini `unverified` dan **tanpa simulasi resmi**
+   (format 80/100 tidak terverifikasi untuk siapa pun); yang tersedia hanya
+   latihan dan latihan bertimer berlabel latihan.
+2. **Framework kontributor dibangun penuh** (mesin impor/registry/review +
+   `docs/SKB_CONTRIBUTING.md`) agar kontributor open-source dapat menambah
+   track jabatan mereka sendiri lewat proses dossier yang sama. Alasan
+   pemilik: Lolos45 ditujukan sebagai bahan belajar publik (repo sudah
+   publik).
+
+Konsekuensi yang dicatat jujur:
+
+- Dossier tiga klaim untuk jabatan tertentu **tidak** dibuat di F2 — tidak
+  ada jabatan yang diklaim. Riset F2 adalah riset sumber umum lintas jabatan
+  (lihat log riset F2 di PROGRESS.md dan registry
+  `data/skb/manifests/sources.jsonl`).
+- Blueprint track umum: 5 topik pengayaan (BerAKHLAK, Pelayanan Publik,
+  Etika/Integritas/Disiplin, Manajemen ASN & Sistem Merit, CAT & Tahapan
+  Seleksi), satu materi per topik, 50 soal latihan approved (10 per topik,
+  famili unik, split learning) — seluruhnya masuk lewat jalur resmi
+  registry → impor → review → approve dengan status review tercatat sebagai
+  review internal agent, bukan reviewer manusia eksternal.
+- Track jabatan spesifik tetap mungkin di masa depan lewat framework
+  kontributor; simulasi penuh (F3) tetap hanya untuk profil terverifikasi.
+
 ## Log riset awal (kerangka register sumber brief)
 
 Format per brief §Penelusuran: kueri/keputusan dicatat; registry berkas

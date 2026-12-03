@@ -52,6 +52,10 @@ export default function AdminBankPage() {
   return (
     <div>
       <h1 className="text-2xl font-extrabold">Bank Soal (Admin)</h1>
+      <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
+        Panel ini untuk bank SKD. Bank SKB (registry sumber, impor, review) ada di{" "}
+        <a className="underline" href="/admin/skb/bank-soal">Bank Soal SKB (Admin)</a>.
+      </p>
       {error && <p role="alert" className="mt-2 text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
       {msg && <p className="mt-2 text-sm" role="status" style={{ color: "var(--forest)" }}>{msg}</p>}
       {quality && (

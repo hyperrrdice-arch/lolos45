@@ -48,7 +48,8 @@
     "typecheck": "tsc --noEmit",
     "data:apply-corrections": "tsx scripts/data/apply-corrections.ts",
     "data:import-private": "tsx scripts/data/import-private.ts",
-    "data:seed-skb-fixture": "tsx scripts/data/seed-skb-fixture.ts"
+    "data:seed-skb-fixture": "tsx scripts/data/seed-skb-fixture.ts",
+    "data:seed-skb-umum": "tsx scripts/data/seed-skb-umum.ts"
   },
   "version": "0.1.0"
 }

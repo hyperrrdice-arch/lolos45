@@ -23,6 +23,7 @@ COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/data/approved ./data/approved
 COPY --from=builder /app/data/manifests ./data/manifests
 COPY --from=builder /app/data/licenses ./data/licenses
+COPY --from=builder /app/data/skb ./data/skb
 COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json

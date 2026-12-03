@@ -151,15 +151,24 @@ export default function SkbHome() {
             </div>
             <p className="mt-1 text-sm muted">{target.profileLabel}</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy !== null || !trackMeta?.questionCount}
-                onClick={() => start("simulation", undefined, 0)}
-              >
-                Mulai simulasi penuh ({trackMeta?.questionCount ?? "—"} soal)
-              </button>
-              <span className="text-sm muted">Simulasi memakai cadangan soal terpisah dari latihan. Sesi pengulangan paket ditandai.</span>
+              {trackMeta?.questionCount ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy !== null}
+                    onClick={() => start("simulation", undefined, 0)}
+                  >
+                    Mulai simulasi penuh ({trackMeta.questionCount} soal)
+                  </button>
+                  <span className="text-sm muted">Simulasi memakai cadangan soal terpisah dari latihan. Sesi pengulangan paket ditandai.</span>
+                </>
+              ) : (
+                <span className="text-sm muted">
+                  Track ini tidak memiliki simulasi resmi — format CAT-nya tidak terverifikasi untuk jabatan tertentu.
+                  Yang tersedia adalah latihan dan latihan bertimer per topik di bawah.
+                </span>
+              )}
             </div>
           </section>
 

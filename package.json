@@ -47,7 +47,8 @@
     "test:integration": "vitest run tests/integration",
     "typecheck": "tsc --noEmit",
     "data:apply-corrections": "tsx scripts/data/apply-corrections.ts",
-    "data:import-private": "tsx scripts/data/import-private.ts"
+    "data:import-private": "tsx scripts/data/import-private.ts",
+    "data:seed-skb-fixture": "tsx scripts/data/seed-skb-fixture.ts"
   },
   "version": "0.1.0"
 }

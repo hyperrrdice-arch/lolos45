@@ -1,112 +1,112 @@
 {
-  "generatedAt": "2026-12-01T08:12:52.093Z",
+  "generatedAt": "2026-12-03T04:43:05.017Z",
   "ruleVersion": "skd-2026-674",
   "totals": {
-    "approved": 1098,
+    "approved": 1653,
     "byStatus": {
-      "approved": 1098,
+      "approved": 1653,
       "rejected": 123
     },
-    "families": 1221
+    "families": 1776
   },
   "perSection": {
     "TIU": {
       "learning": 324,
-      "holdout": 65
+      "holdout": 310
     },
     "TKP": {
       "learning": 293,
-      "holdout": 90
+      "holdout": 255
     },
     "TWK": {
       "learning": 266,
-      "holdout": 60
+      "holdout": 205
     }
   },
   "perTopic": {
     "twk.nasionalisme": {
       "learning": 42,
-      "holdout": 10
+      "holdout": 38
     },
     "twk.integritas": {
       "learning": 46,
-      "holdout": 8
+      "holdout": 36
     },
     "twk.bela_negara": {
       "learning": 42,
-      "holdout": 9
+      "holdout": 35
     },
     "twk.konsensus": {
       "learning": 94,
-      "holdout": 27
+      "holdout": 50
     },
     "twk.bahasa": {
       "learning": 42,
-      "holdout": 6
+      "holdout": 46
     },
     "tiu.silogisme": {
       "learning": 47,
-      "holdout": 12
+      "holdout": 33
     },
     "tiu.induktif": {
       "learning": 6,
-      "holdout": 2
+      "holdout": 35
     },
     "tiu.analitis": {
       "learning": 52,
-      "holdout": 9
+      "holdout": 27
     },
     "tiu.hitung": {
       "learning": 55,
-      "holdout": 9
+      "holdout": 37
     },
     "tiu.deret": {
       "learning": 60,
-      "holdout": 11
+      "holdout": 29
     },
     "tiu.perbandingan": {
       "learning": 27,
-      "holdout": 7
+      "holdout": 29
     },
     "tiu.cerita": {
       "learning": 58,
-      "holdout": 9
+      "holdout": 35
     },
     "tiu.figural.serial": {
       "learning": 6,
-      "holdout": 2
+      "holdout": 25
     },
     "tiu.figural.analogi": {
       "learning": 6,
-      "holdout": 2
+      "holdout": 25
     },
     "tiu.figural.matriks": {
       "learning": 7,
-      "holdout": 2
+      "holdout": 35
     },
     "tkp.pelayanan": {
       "learning": 44,
-      "holdout": 15
+      "holdout": 44
     },
     "tkp.jejaring": {
       "learning": 46,
-      "holdout": 18
+      "holdout": 44
     },
     "tkp.sosbud": {
       "learning": 49,
-      "holdout": 15
+      "holdout": 41
     },
     "tkp.adaptasi_tik": {
       "learning": 45,
-      "holdout": 15
+      "holdout": 41
     },
     "tkp.profesional": {
       "learning": 51,
-      "holdout": 13
+      "holdout": 42
     },
     "tkp.anti_radikalisme": {
       "learning": 58,
-      "holdout": 14
+      "holdout": 43
     }
   },
   "gates": {
@@ -129,17 +129,19 @@
   },
   "gaps": {
     "freshCatReady": true,
-    "freshCatSets": 1,
+    "freshCatSets": 5,
     "freshCatDeficit": {
       "TWK": 0,
       "TIU": 0,
       "TKP": 0
     },
-    "note": "Holdout hanya boleh berisi soal yang belum pernah dilihat pemilik. Set Modul (110) adalah learning karena pemilik sudah dapat mempelajarinya. Holdout saat ini berasal dari review substantif JalurASN 2026-12-01 (TWK 60, TIU 36) + generator TIU (29) + TKP JalurASN (90) = 215 soal; target cadangan PRD (diagnostik + 6 set CAT = 770) belum tercapai, jadi jumlah set CAT segar penuh masih terbatas oleh TIU."
+    "note": "Holdout hanya boleh berisi soal yang belum pernah dilihat pemilik. Set Modul (110) adalah learning karena pemilik sudah dapat mempelajarinya. Komposisi cadangan 770 famili (F5, 2026-12-03): holdout publik JalurASN 186 + generator TIU 29 (= 215, sudah terekspos di repo GitHub publik) + 330 soal paket privat F4 (di luar repo, tidak pernah dipublikasikan) + 225 soal tambahan F5 (4 ejaan pulih + 221 baru). Jaminan CAT benar-benar segar bertumpu pada paket privat dan pelacakan paparan per akun. Laporan ini dibangkitkan dari DB gabungan yang memuat paket privat; DB hasil seed repo saja memuat 440 famili holdout."
   },
   "reviewStatus": {
     "modul110": "approved via ai_assisted review — bukti: cek silang extractor kunci vs pembahasan 65/65 konsisten, argmax rubrik TKP vs pembahasan 45/45 konsisten, gate struktural 110/110. Review manusia oleh pemilik tetap dianjurkan sebelum disebut final.",
     "generatedTiu87": "approved via deterministic_solver — kunci dihitung solver independen; analitis diverifikasi unik via enumerasi permutasi.",
-    "jalurasn1024": "review substantif ai_assisted per soal 2026-12-01 (verdict: scripts/review/verdicts.jsonl): 901 approved (TWK 296/296, TIU 267/278, TKP 338/450), 123 rejected dengan alasan tercatat per soal (rubrik TKP tidak dapat dipertahankan, stimulus figural hilang di data teks, kunci analitis tidak unik). Split holdout diisi lebih dulu: TWK 60, TIU 36, TKP 90."
+    "jalurasn1024": "review substantif ai_assisted per soal 2026-12-01 (verdict: scripts/review/verdicts.jsonl): 901 approved (TWK 296/296, TIU 267/278, TKP 338/450), 123 rejected dengan alasan tercatat per soal (rubrik TKP tidak dapat dipertahankan, stimulus figural hilang di data teks, kunci analitis tidak unik). Split holdout diisi lebih dulu: TWK 60, TIU 36, TKP 90.",
+    "f4Private330": "tiga paket CAT privat independen (3 × 110 soal holdout, disimpan di luar repo dan luar image Docker; manifes + REVIEW.md di workspace privat): TWK/TKP ai_assisted tulisan tangan, TIU deterministic_solver + analitis solusi unik. Validasi impor jalur resmi 330/330, audit kemiripan vs bank (6 soal diganti), uji komposisi CAT nyata 110/110 dari satu paket.",
+    "f5Additions225": "225 soal holdout tambahan 2026-12-03: 4 soal ejaan JalurASN dipulihkan manual sebagai soal koreksi orisinal (jalurasn-ejaan-fixed.jsonl, proveniens tercatat) + 221 soal baru (f5-additions.jsonl: 122 generator terverifikasi solver/brute-force, 84 ai_assisted tulisan tangan, 15 soal makna kata diterbitkan ulang sebagai twk.bahasa). Cadangan holdout mencapai tepat 770 famili dan semua topik memenuhi minimum (≥25; tiu.induktif 35; tiu.figural.matriks 35)."
   }
 }

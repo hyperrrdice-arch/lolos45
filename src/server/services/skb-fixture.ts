@@ -16,7 +16,7 @@ export function seedSkbFixture(d: Database.Database): { tracks: number; question
   d.transaction(() => {
     d.prepare(
       `INSERT OR IGNORE INTO skb_sources(id, title, publisher, doc_number, url, kind, accessed_at, version, locator, claim_scope, license_status, license_evidence, attribution, reviewer, status, created_at)
-       VALUES ('fixture-source-1','Dokumen Fixture Sintetis Lolos45','Lolos45 (sintetis)',NULL,NULL,'fixture',?,'1','aturan sintetis 1','fixture','reference_only','Fixture dibuat di repo untuk pengujian format','Lolos45','system', 'active', ?)`,
+       VALUES ('fixture-rule-1','Dokumen Fixture Sintetis Lolos45','Lolos45 (sintetis)',NULL,NULL,'fixture',?,'1','aturan sintetis 1','fixture','reference_only','Fixture dibuat di repo untuk pengujian format','Lolos45','system', 'active', ?)`,
     ).run(now, now);
     for (const track of FIXTURE_TRACKS) {
       const exists = d.prepare("SELECT id FROM skb_track_revisions WHERE id=?").get(track.revisionId);

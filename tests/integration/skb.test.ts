@@ -297,10 +297,10 @@ describe("SKB-10 (bagian) migrasi 004 di atas DB berisi data SKD", () => {
     const uid = newId("usr_");
     raw.prepare("INSERT INTO users(id, login, password_hash, is_admin, created_at) VALUES (?,?,?,?,?)").run(uid, "pemilik-lama", hashPassword("password-12345"), 1, new Date().toISOString());
     raw.close();
-    // Upgrade lewat runner migrasi repo (menjalankan 004).
+    // Upgrade lewat runner migrasi repo (menjalankan 004 + 005 F2).
     const upgraded = createDb(file);
     const versions = upgraded.prepare("SELECT version FROM schema_migrations ORDER BY version").all() as { version: number }[];
-    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4]);
+    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5]);
     expect(upgraded.pragma("integrity_check", { simple: true })).toBe("ok");
     expect(upgraded.pragma("foreign_key_check")).toEqual([]);
     const user = upgraded.prepare("SELECT login FROM users WHERE id=?").get(uid) as { login: string };
@@ -308,5 +308,13 @@ describe("SKB-10 (bagian) migrasi 004 di atas DB berisi data SKD", () => {
     const seeded = seedSkbFixture(upgraded);
     expect(seeded.questions).toBe(208);
     upgraded.close();
+    // Restore tingkat berkas: salinan DB dibuka kembali, rekor lama + SKB terbaca.
+    const restoredFile = path.join(dir, "restored.sqlite");
+    fs.copyFileSync(file, restoredFile);
+    const restored = createDb(restoredFile);
+    expect(restored.pragma("integrity_check", { simple: true })).toBe("ok");
+    expect((restored.prepare("SELECT login FROM users WHERE id=?").get(uid) as { login: string }).login).toBe("pemilik-lama");
+    expect((restored.prepare("SELECT COUNT(*) AS n FROM skb_questions").get() as { n: number }).n).toBe(208);
+    restored.close();
   });
 });

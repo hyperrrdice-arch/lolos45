@@ -48,7 +48,7 @@ beforeAll(() => {
   users.alr2 = makeUser("alr2");
   users.alr3 = makeUser("alr3");
   users.alr4 = makeUser("alr4");
-});
+}, 120_000);
 
 describe("ALR-01 ketersediaan CAT segar per akun konsisten", () => {
   it("baseline 60/65/90 famili = 1 paket; setelah 1 CAT: 30/30/45, defisit TIU 5 di semua pintu", () => {

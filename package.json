@@ -46,7 +46,8 @@
     "test:e2e": "playwright test",
     "test:integration": "vitest run tests/integration",
     "typecheck": "tsc --noEmit",
-    "data:apply-corrections": "tsx scripts/data/apply-corrections.ts"
+    "data:apply-corrections": "tsx scripts/data/apply-corrections.ts",
+    "data:import-private": "tsx scripts/data/import-private.ts"
   },
   "version": "0.1.0"
 }

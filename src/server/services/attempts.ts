@@ -7,6 +7,7 @@ import { scoreItem } from "@/domain/exam/scoring";
 import { seededShuffle, hashSeed } from "@/domain/learning/rng";
 import { localDateString } from "@/domain/learning/dates";
 import { initialReview, advanceReview } from "@/domain/review/schedule";
+import { freshCatAvailability, pickFreshPackageFamilies, CAT_NEED } from "./availability";
 import type { Section } from "@/domain/exam/taxonomy";
 
 export type AttemptMode = "diagnostic" | "cat" | "practice" | "review";
@@ -60,14 +61,34 @@ function recordExposure(d: Database.Database, userId: string, familyId: string, 
 export interface CreateAttemptInput {
   mode: AttemptMode;
   topicId?: string;
+  topicIds?: string[];
   section?: Section;
   count?: number;
   allowRepeatCat?: boolean;
   thresholdKind?: ThresholdKind;
   durationSeconds?: number; // custom practice saja; CAT standar selalu profil
+  /** Brief v1.1 F3: mulai sesi dari tugas rencana milik akun ini. */
+  planTaskId?: string;
 }
 
-export function createAttempt(d: Database.Database, userId: string, input: CreateAttemptInput): { attemptId: string; count: number; freshness: string; deadlineAt: string | null } {
+interface PlanTaskRow {
+  id: string;
+  kind: string;
+  topic_ids_json: string;
+  target_count: number | null;
+  status: string;
+  attempt_id: string | null;
+}
+
+const STARTABLE_TASK_KINDS: Record<string, AttemptMode> = {
+  drill: "practice",
+  recall: "practice",
+  review: "review",
+  cat: "cat",
+  diagnostic: "diagnostic",
+};
+
+export function createAttempt(d: Database.Database, userId: string, input: CreateAttemptInput): { attemptId: string; count: number; freshness: string; deadlineAt: string | null; reused?: boolean } {
   const now = new Date();
   const seed = hashSeed(`${userId}:${input.mode}:${now.toISOString()}:${Math.random()}`);
   const exposed = exposedFamilies(d, userId);
@@ -76,13 +97,48 @@ export function createAttempt(d: Database.Database, userId: string, input: Creat
   let durationSeconds: number | null = null;
   let nonstandard = false;
 
-  if (input.mode === "cat") {
-    const active = d.prepare("SELECT id FROM attempts WHERE user_id=? AND mode='cat' AND status='active'").get(userId) as { id: string } | undefined;
-    if (active) {
-      const cnt = d.prepare("SELECT COUNT(*) as n FROM attempt_items WHERE attempt_id=?").get(active.id) as { n: number };
-      const row = getAttemptRow(d, userId, active.id);
-      return { attemptId: active.id, count: cnt.n, freshness: row.freshness, deadlineAt: row.deadline_at };
+  // Brief v1.1 F3: ikatan tugas -> attempt. Server membaca topik & target dari
+  // tugas milik akun ini sendiri; klik ulang membuka attempt yang sama.
+  let planTask: PlanTaskRow | null = null;
+  if (input.planTaskId) {
+    planTask = (d.prepare("SELECT * FROM plan_tasks WHERE id=? AND user_id=?").get(input.planTaskId, userId) as PlanTaskRow | undefined) ?? null;
+    if (!planTask) throw new ServiceError("NOT_FOUND", 404, "Tugas rencana tidak ditemukan");
+    if (planTask.attempt_id) {
+      const att = getAttemptRow(d, userId, planTask.attempt_id);
+      const cnt = d.prepare("SELECT COUNT(*) as n FROM attempt_items WHERE attempt_id=?").get(att.id) as { n: number };
+      return { attemptId: att.id, count: cnt.n, freshness: att.freshness, deadlineAt: att.deadline_at, reused: true };
     }
+    const derivedMode = STARTABLE_TASK_KINDS[planTask.kind];
+    if (!derivedMode) throw new ServiceError("VALIDATION", 422, "Tugas ini tidak memulai sesi soal.");
+    input = {
+      ...input,
+      mode: derivedMode,
+      topicIds: JSON.parse(planTask.topic_ids_json) as string[],
+      topicId: undefined,
+      count: planTask.target_count ?? undefined,
+    };
+  }
+
+  if (input.mode === "cat" || input.mode === "diagnostic") {
+    // Sesi ujian aktif: yang lewat tenggat difinalisasi dulu, yang masih
+    // berjalan dikembalikan apa adanya (tidak pernah menumpuk dua sesi aktif).
+    const active = d
+      .prepare("SELECT id FROM attempts WHERE user_id=? AND mode=? AND status='active'")
+      .get(userId, input.mode) as { id: string } | undefined;
+    if (active) {
+      const row = getAttemptRow(d, userId, active.id);
+      if (row.deadline_at && new Date(row.deadline_at).getTime() <= Date.now()) {
+        finalizeAttempt(d, userId, active.id);
+        d.prepare("UPDATE attempts SET status='expired' WHERE id=? AND status='submitted'").run(active.id);
+      } else {
+        const cnt = d.prepare("SELECT COUNT(*) as n FROM attempt_items WHERE attempt_id=?").get(active.id) as { n: number };
+        if (planTask) linkPlanTask(d, planTask.id, active.id);
+        return { attemptId: active.id, count: cnt.n, freshness: row.freshness, deadlineAt: row.deadline_at, reused: true };
+      }
+    }
+  }
+
+  if (input.mode === "cat") {
     durationSeconds = PROFILE_GENERAL.durationSeconds;
     if (input.allowRepeatCat) {
       freshness = "repeat";
@@ -90,18 +146,21 @@ export function createAttempt(d: Database.Database, userId: string, input: Creat
       picked = composeCat(pool, seed, exposed, true);
       if (picked.length < 110) throw new ServiceError("INSUFFICIENT_BANK", 422, "Bank soal tidak cukup untuk CAT 110 soal", { have: picked.length, need: 110 });
     } else {
-      const pool = listApprovedIds(d, { split: "holdout" });
-      const freshPool = pool.filter((p) => !exposed.has(p.familyId));
-      const need = { TWK: 30, TIU: 35, TKP: 45 } as Record<Section, number>;
-      const deficit: Record<string, number> = {};
-      (Object.keys(need) as Section[]).forEach((s) => {
-        const have = freshPool.filter((p) => p.section === s).length;
-        if (have < need[s]) deficit[s] = need[s] - have;
-      });
-      if (Object.keys(deficit).length) {
-        throw new ServiceError("INSUFFICIENT_FRESH_BANK", 422, "Bank soal segar (holdout) belum cukup untuk CAT standar. Lihat kekurangan per seksi.", { deficit, need });
+      // Ketersediaan dari service yang sama dengan lobi CAT & planner (F3).
+      const avail = freshCatAvailability(d, userId);
+      if (!avail.canStart) {
+        throw new ServiceError("INSUFFICIENT_FRESH_BANK", 422, "Bank soal segar (holdout) belum cukup untuk CAT standar. Lihat kekurangan per seksi.", {
+          deficit: avail.deficit,
+          families: avail.families,
+          need: CAT_NEED,
+        });
       }
-      picked = composeCat(freshPool, seed, exposed, false);
+      const pool = listApprovedIds(d, { split: "holdout" });
+      const pkg = pickFreshPackageFamilies(pool, exposed);
+      if (!pkg) throw new ServiceError("INSUFFICIENT_FRESH_BANK", 422, "Bank soal segar (holdout) belum cukup untuk CAT standar.", { deficit: avail.deficit, need: CAT_NEED });
+      const inPackage = pool.filter((p) => pkg.familyIds.has(p.familyId));
+      picked = composeCat(inPackage, seed, exposed, false);
+      if (picked.length < 110) throw new ServiceError("INSUFFICIENT_FRESH_BANK", 422, "Paket segar tidak lengkap untuk CAT standar.", { have: picked.length, need: 110 });
     }
   } else if (input.mode === "diagnostic") {
     durationSeconds = PROFILE_GENERAL.durationSeconds;
@@ -112,17 +171,21 @@ export function createAttempt(d: Database.Database, userId: string, input: Creat
       freshness = "nonstandard";
     }
   } else if (input.mode === "review") {
-    const today = localDateString();
-    const due = d
-      .prepare("SELECT question_id FROM review_queue WHERE user_id=? AND due_date<=? ORDER BY due_date ASC")
-      .all(userId, today) as { question_id: string }[];
-    const ids = new Set(due.map((r) => r.question_id));
-    const pool = listApprovedIds(d, { split: "learning" }).filter((p) => ids.has(p.id));
-    picked = seededShuffle(pool, seed).slice(0, input.count ?? 20);
+    // Brief v1.1 F3: seleksi yang sama persis dengan GET /reviews/due —
+    // jatuh tempo terlama dulu; sesi mengambil N pertama dari urutan itu.
+    const selection = dueReviewSelection(d, userId);
+    if (!selection.total) throw new ServiceError("EMPTY_REVIEW", 422, "Tidak ada soal yang jatuh tempo untuk diulang hari ini.");
+    const byId = new Map(listApprovedIds(d, {}).map((p) => [p.id, p]));
+    picked = selection.questionIds
+      .slice(0, input.count ?? 20)
+      .map((id) => byId.get(id))
+      .filter((p): p is NonNullable<typeof p> => !!p)
+      .map((p) => ({ id: p.id, familyId: p.familyId }));
     if (!picked.length) throw new ServiceError("EMPTY_REVIEW", 422, "Tidak ada soal yang jatuh tempo untuk diulang hari ini.");
   } else {
     // practice
-    const pool = listApprovedIds(d, { split: "learning", topicId: input.topicId, section: input.section });
+    const allPool = listApprovedIds(d, { split: "learning", topicId: input.topicId, section: input.section });
+    const pool = input.topicIds?.length ? allPool.filter((p) => input.topicIds!.includes(p.topicId)) : allPool;
     if (!pool.length) throw new ServiceError("NO_QUESTIONS", 422, "Belum ada soal terverifikasi untuk pilihan ini.");
     const unseen = pool.filter((p) => !exposed.has(p.familyId));
     const seen = pool.filter((p) => exposed.has(p.familyId));
@@ -161,8 +224,49 @@ export function createAttempt(d: Database.Database, userId: string, input: Creat
       ).run(attemptId, i, now.toISOString());
       recordExposure(d, userId, q.familyId, attemptId, false);
     });
+    if (planTask) {
+      d.prepare("UPDATE plan_tasks SET attempt_id=?, status='in_progress' WHERE id=? AND attempt_id IS NULL").run(attemptId, planTask.id);
+    }
   })();
   return { attemptId, count: picked.length, freshness, deadlineAt };
+}
+
+function linkPlanTask(d: Database.Database, taskId: string, attemptId: string): void {
+  d.prepare("UPDATE plan_tasks SET attempt_id=?, status='in_progress' WHERE id=? AND attempt_id IS NULL").run(attemptId, taskId);
+}
+
+/**
+ * Brief v1.1 F3: SATU seleksi antrean pengulangan untuk semua pintu masuk
+ * (GET /reviews/due, pembuatan sesi review, hitungan jatuh tempo di stats).
+ * Aturan: milik akun ini, due_date <= hari ini (Asia/Jakarta), soal approved
+ * dan revisi aktifnya tidak cacat, famili holdout hanya bila sudah pernah
+ * terekspos ke akun ini, dan soal tidak sedang berada di attempt aktif.
+ * Urutan deterministik: due_date ASC, question_id ASC.
+ */
+export function dueReviewSelection(
+  d: Database.Database,
+  userId: string,
+  today: string = localDateString(),
+): { questionIds: string[]; total: number; overdue: number } {
+  const rows = d
+    .prepare(
+      `SELECT rq.question_id, rq.due_date FROM review_queue rq
+       JOIN questions q ON q.id = rq.question_id AND q.status='approved'
+       JOIN question_families f ON f.id = q.family_id
+       WHERE rq.user_id=? AND rq.due_date<=?
+         AND NOT EXISTS (SELECT 1 FROM defective_revisions dr WHERE dr.question_id=q.id AND dr.revision=q.current_revision)
+         AND NOT (f.split='holdout' AND NOT EXISTS (SELECT 1 FROM exposures e WHERE e.user_id=rq.user_id AND e.family_id=f.id))
+         AND NOT EXISTS (
+           SELECT 1 FROM attempt_items ai JOIN attempts a ON a.id=ai.attempt_id
+           WHERE ai.question_id=rq.question_id AND a.user_id=rq.user_id AND a.status='active')
+       ORDER BY rq.due_date ASC, rq.question_id ASC`,
+    )
+    .all(userId, today) as { question_id: string; due_date: string }[];
+  return {
+    questionIds: rows.map((r) => r.question_id),
+    total: rows.length,
+    overdue: rows.filter((r) => r.due_date < today).length,
+  };
 }
 
 function composeCat(
@@ -488,6 +592,20 @@ export function finalizeAttempt(d: Database.Database, userId: string, attemptId:
     );
     return snapshot;
   })();
+  // Brief v1.1 F3: penyelesaian tugas rencana yang terikat ke attempt ini —
+  // tepat satu kali. Sesi dengan >=1 jawaban terkonfirmasi menandai tugas
+  // selesai; sesi tanpa jawaban mengembalikan tugas ke pending agar bisa
+  // diulang (sesi kosongnya tetap tercatat di riwayat attempt).
+  const linkedTask = d
+    .prepare("SELECT id, status FROM plan_tasks WHERE attempt_id=? AND user_id=?")
+    .get(attemptId, userId) as { id: string; status: string } | undefined;
+  if (linkedTask && linkedTask.status !== "done") {
+    if (answered >= 1) {
+      d.prepare("UPDATE plan_tasks SET status='done', completed_at=? WHERE id=? AND status<>'done'").run(new Date().toISOString(), linkedTask.id);
+    } else {
+      d.prepare("UPDATE plan_tasks SET attempt_id=NULL, status='pending' WHERE id=?").run(linkedTask.id);
+    }
+  }
   const row = getAttemptRow(d, userId, attemptId);
   return { alreadySubmitted: false, result: JSON.parse(row.score_snapshot_json!) };
 }

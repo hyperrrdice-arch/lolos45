@@ -5,8 +5,16 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { api, ApiError } from "@/lib/api-client";
 
+interface FreshCat {
+  families: Record<string, number>;
+  packages: number;
+  deficit: Record<string, number>;
+  canStart: boolean;
+}
+
 interface Coverage {
   pool: Record<string, number>;
+  freshCat?: FreshCat;
 }
 
 const SECTIONS = [
@@ -18,23 +26,29 @@ const SECTIONS = [
 export default function CatHome() {
   const router = useRouter();
   const [pool, setPool] = useState<Record<string, number> | null>(null);
+  const [freshCat, setFreshCat] = useState<FreshCat | null>(null);
   const [poolError, setPoolError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
     api<{ coverage: Coverage }>("/progress")
-      .then(({ coverage }) => setPool(coverage.pool))
+      .then(({ coverage }) => {
+        setPool(coverage.pool);
+        setFreshCat(coverage.freshCat ?? null);
+      })
       .catch(() => setPoolError(true));
   }, []);
 
+  // Stok segar dihitung per akun (famili yang belum pernah kamu lihat) —
+  // angka yang sama dengan yang dipakai server saat CAT dibuat.
   const sections = SECTIONS.map(({ id, count }) => ({
     id,
     count,
-    holdout: pool?.["holdout:" + id] ?? 0,
+    holdout: freshCat ? (freshCat.families[id] ?? 0) : (pool?.["holdout:" + id] ?? 0),
     learning: pool?.["learning:" + id] ?? 0,
   }));
-  const freshReady = sections.every(({ holdout, count }) => holdout >= count);
+  const freshReady = freshCat ? freshCat.canStart : sections.every(({ holdout, count }) => holdout >= count);
   const diagnosticReady = sections.every(({ learning, count }) => learning >= count);
   const repeatReady = sections.every(({ holdout, learning, count }) => holdout + learning >= count);
 
@@ -121,7 +135,11 @@ export default function CatHome() {
                     {busy === "fresh" ? "Menyiapkan…" : "Mulai CAT standar (segar)"}
                     <Icon name="arrow" />
                   </button>
-                  <p className="muted mt-2 text-xs">App memeriksa soal yang masih segar untuk akunmu saat mulai.</p>
+                  <p className="muted mt-2 text-xs">
+                    {freshCat && freshCat.packages > 0
+                      ? `${freshCat.packages} paket CAT segar utuh tersedia untuk akunmu.`
+                      : "App memeriksa soal yang masih segar untuk akunmu saat mulai."}
+                  </p>
                 </div>
               ) : (
                 <p className="mt-4 text-sm text-[var(--amber)]">

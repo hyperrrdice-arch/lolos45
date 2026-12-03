@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { TOPIC_BY_ID } from "@/domain/exam/taxonomy";
 import { api, ApiError } from "@/lib/api-client";
@@ -14,7 +15,16 @@ interface Task {
   estimatedMinutes: number;
   targetCount: number | null;
   status: string;
+  attemptId: string | null;
 }
+
+const STARTABLE: Record<string, { mode: string; runner: string }> = {
+  diagnostic: { mode: "diagnostic", runner: "/latihan/" },
+  cat: { mode: "cat", runner: "/cat/" },
+  review: { mode: "review", runner: "/latihan/" },
+  drill: { mode: "practice", runner: "/latihan/" },
+  recall: { mode: "practice", runner: "/latihan/" },
+};
 
 interface Today {
   date: string;
@@ -84,6 +94,7 @@ function taskLink(task: Task) {
 }
 
 export default function TodayPage() {
+  const router = useRouter();
   const [data, setData] = useState<Today | { profile: null; plan: null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +126,29 @@ export default function TodayPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Perubahan belum bisa disimpan. Coba lagi.");
     } finally {
+      setBusy(null);
+    }
+  }
+
+  // Brief v1.1 F3: tugas sesi dimulai dari tugasnya sendiri — server membaca
+  // topik & target dari tugas, dan sesi yang sama dibuka lagi bila diklik ulang.
+  async function startTask(task: Task) {
+    const spec = STARTABLE[task.kind];
+    if (!spec) return;
+    if (task.attemptId) {
+      router.push(spec.runner + task.attemptId);
+      return;
+    }
+    setBusy(task.id);
+    setError(null);
+    try {
+      const result = await api<{ attemptId: string }>("/attempts", {
+        method: "POST",
+        body: JSON.stringify({ mode: spec.mode, planTaskId: task.id }),
+      });
+      router.push(spec.runner + result.attemptId);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Sesi belum bisa dimulai. Coba lagi.");
       setBusy(null);
     }
   }
@@ -221,7 +255,14 @@ export default function TodayPage() {
                       </div>
                       {topics.length > 0 && <p className="mt-1 text-sm">{topics.join(", ")}</p>}
                       {REASON_LABEL[task.reasonCode] && task.reasonCode !== "PROGRAM" && <p className="muted mt-1 text-sm">{REASON_LABEL[task.reasonCode]}</p>}
-                      {done ? <p className="mt-2 text-sm font-medium text-[var(--forest)]">Selesai</p> : (
+                      {done ? <p className="mt-2 text-sm font-medium text-[var(--forest)]">Selesai</p> : STARTABLE[task.kind] ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <button type="button" className="btn btn-ghost text-sm" onClick={() => void startTask(task)} disabled={busy !== null}>
+                            {busy === task.id ? "Menyiapkan…" : task.attemptId ? "Lanjutkan sesi" : "Mulai sesi"}
+                          </button>
+                          <span className="muted text-xs">Selesai otomatis saat sesi dikirim.</span>
+                        </div>
+                      ) : (
                         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                           {link && <Link className="btn btn-ghost text-sm" href={link.href}>{link.label}</Link>}
                           <button type="button" className="btn btn-ghost text-sm" onClick={() => updatePlan("complete", task)} disabled={busy !== null} aria-label={"Tandai selesai: " + info.label}>

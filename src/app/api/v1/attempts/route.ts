@@ -12,6 +12,7 @@ const CreateSchema = z
     count: z.number().int().min(1).max(110).optional(),
     allowRepeatCat: z.boolean().optional(),
     requestId: z.string().optional(),
+    planTaskId: z.string().optional(),
   })
   .strict();
 

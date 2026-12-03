@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { TOPICS, type Section } from "@/domain/exam/taxonomy";
 import { computeMastery, topicPriority, reasonCodesFor, TARGET_SECONDS, type Encounter } from "@/domain/learning/mastery";
 import { localDateString, diffLocalDays } from "@/domain/learning/dates";
+import { dueReviewSelection } from "./attempts";
 
 /**
  * Statistik topik diturunkan dari pertemuan pertama per famili (PRD §4.2):
@@ -44,11 +45,17 @@ export function topicStats(d: Database.Database, userId: string) {
     entry.lastTested = r.started_at;
   }
 
-  const dueRows = d
-    .prepare("SELECT r.topic_id, COUNT(*) as n FROM review_queue q JOIN question_revisions r ON r.question_id=q.question_id AND r.revision=1 WHERE q.user_id=? AND q.due_date<=? GROUP BY r.topic_id")
-    .all(userId, today) as { topic_id: string; n: number }[];
-
-  const dueByTopic = new Map(dueRows.map((r) => [r.topic_id, r.n]));
+  // Brief v1.1 F3: jumlah jatuh tempo per topik berasal dari seleksi antrean
+  // yang sama dengan /reviews/due dan sesi review (attempts.dueReviewSelection).
+  const selection = dueReviewSelection(d, userId, today);
+  const dueByTopic = new Map<string, number>();
+  const topicOf = d.prepare(
+    "SELECT r.topic_id FROM question_revisions r JOIN questions q ON q.id=r.question_id AND q.current_revision=r.revision WHERE r.question_id=?",
+  );
+  for (const qid of selection.questionIds) {
+    const t = topicOf.get(qid) as { topic_id: string } | undefined;
+    if (t) dueByTopic.set(t.topic_id, (dueByTopic.get(t.topic_id) ?? 0) + 1);
+  }
   // CAT fresh terakhir: cek kegagalan ambang per seksi untuk pengali prioritas.
   const lastCat = d
     .prepare("SELECT score_snapshot_json FROM attempts WHERE user_id=? AND mode IN ('cat','diagnostic') AND freshness='fresh' AND quality_flag IS NULL AND score_snapshot_json IS NOT NULL ORDER BY started_at DESC LIMIT 1")

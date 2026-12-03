@@ -80,22 +80,22 @@ export interface PoolFilter {
 }
 
 /** Daftar ID soal approved+aktif yang memenuhi filter (tanpa kunci — kunci dimuat server saat attempt dibuat). */
-export function listApprovedIds(d: Database.Database, filter: PoolFilter): { id: string; familyId: string; section: Section; topicId: string; difficulty: number }[] {
+export function listApprovedIds(d: Database.Database, filter: PoolFilter): { id: string; familyId: string; section: Section; topicId: string; difficulty: number; packageId: string | null }[] {
   const rows = d
     .prepare(
-      `SELECT q.id, q.family_id, r.section, r.topic_id, r.difficulty, f.split
+      `SELECT q.id, q.family_id, r.section, r.topic_id, r.difficulty, f.split, f.package_id
        FROM questions q
        JOIN question_revisions r ON r.question_id=q.id AND r.revision=q.current_revision
        JOIN question_families f ON f.id=q.family_id
        WHERE q.status='approved'`,
     )
-    .all() as { id: string; family_id: string; section: Section; topic_id: string; difficulty: number; split: string }[];
+    .all() as { id: string; family_id: string; section: Section; topic_id: string; difficulty: number; split: string; package_id: string | null }[];
   return rows
     .filter((r) => !filter.split || r.split === filter.split)
     .filter((r) => !filter.section || r.section === filter.section)
     .filter((r) => !filter.topicId || r.topic_id === filter.topicId)
     .filter((r) => !filter.excludeFamilyIds || !filter.excludeFamilyIds.has(r.family_id))
-    .map((r) => ({ id: r.id, familyId: r.family_id, section: r.section, topicId: r.topic_id, difficulty: r.difficulty }));
+    .map((r) => ({ id: r.id, familyId: r.family_id, section: r.section, topicId: r.topic_id, difficulty: r.difficulty, packageId: r.package_id }));
 }
 
 export function poolCounts(d: Database.Database = getDb()): Record<string, number> {

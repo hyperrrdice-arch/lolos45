@@ -76,6 +76,32 @@ export function generateDayPlan(input: {
     input.priorities.filter((p) => TOPICS.find((t) => t.id === p.topicId)?.section === s);
 
   if (day === 1) {
+    if (budget < 100) {
+      // Brief v1.1 F3 (ALR-04): anggaran di bawah 100 menit tidak boleh
+      // menjanjikan diagnostik 100 menit. Hari pertama diisi pelajaran +
+      // latihan + analisis; diagnostik dikerjakan dari lobi CAT sebagai
+      // sesi penuh di luar janji rencana harian.
+      const parts = scaleParts(
+        [
+          { kind: "lesson", minutes: 35 },
+          { kind: "drill", minutes: 40 },
+          { kind: "analysis", minutes: 25 },
+        ],
+        budget,
+      );
+      const topTopic = [...input.priorities].sort((a, b) => b.priority - a.priority || a.topicId.localeCompare(b.topicId))[0]?.topicId ?? TOPICS[0].id;
+      for (const p of parts) {
+        if (p.kind === "drill") {
+          const alloc = allocateDrillMinutes(input.priorities, p.minutes);
+          tasks.push({ kind: "drill", topicIds: alloc.map((a) => a.topicId), estimatedMinutes: p.minutes, targetCount: Math.max(5, Math.round(p.minutes / 3)), reasonCode: alloc[0]?.reasonCode ?? "PROGRAM" });
+        } else if (p.kind === "lesson") {
+          tasks.push({ kind: "lesson", topicIds: [topTopic], estimatedMinutes: p.minutes, targetCount: null, reasonCode: "PROGRAM" });
+        } else {
+          tasks.push({ kind: p.kind, topicIds: [], estimatedMinutes: p.minutes, targetCount: null, reasonCode: "PROGRAM" });
+        }
+      }
+      return tasks;
+    }
     const parts = scaleParts(
       [
         { kind: "diagnostic", minutes: 100 },
@@ -89,7 +115,7 @@ export function generateDayPlan(input: {
   }
 
   if (isCatDay(day)) {
-    if (input.hasFreshCatAvailable) {
+    if (input.hasFreshCatAvailable && budget >= 100) {
       const parts = scaleParts(
         [
           { kind: "cat", minutes: 100 },

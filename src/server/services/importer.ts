@@ -108,9 +108,15 @@ export function contentHash(q: Question): string {
 }
 
 export function insertQuestion(d: Database.Database, q: Question): void {
-  d.prepare("INSERT OR IGNORE INTO question_families(id, split, origin_type, fingerprint) VALUES (?,?,?,?)").run(
-    q.familyId, q.split, q.sourceRefs[0]?.sourceId ?? "unknown", contentHash(q).slice(0, 16),
+  // Brief v1.1 F4: tag "pkg:<id>" menandai famili sebagai bagian paket privat.
+  const pkgTag = q.tags.find((t) => t.startsWith("pkg:"));
+  const packageId = pkgTag ? pkgTag.slice(4) : null;
+  d.prepare("INSERT OR IGNORE INTO question_families(id, split, origin_type, fingerprint, package_id) VALUES (?,?,?,?,?)").run(
+    q.familyId, q.split, q.sourceRefs[0]?.sourceId ?? "unknown", contentHash(q).slice(0, 16), packageId,
   );
+  if (packageId) {
+    d.prepare("UPDATE question_families SET package_id=? WHERE id=? AND package_id IS NULL").run(packageId, q.familyId);
+  }
   d.prepare("INSERT INTO questions(id, family_id, current_revision, status) VALUES (?,?,?,?)").run(q.id, q.familyId, q.revision, q.status);
   d.prepare(
     `INSERT INTO question_revisions(question_id, revision, section, topic_id, difficulty, stem, explanation, correct_option_id, source_refs_json, review_method, review_status, rule_version, content_hash)

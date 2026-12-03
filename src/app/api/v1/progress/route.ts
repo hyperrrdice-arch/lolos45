@@ -3,6 +3,7 @@ import { getDb } from "@/server/db/db";
 import { requireUser, isResponse } from "@/server/api";
 import { topicStats, freshCatHistory, readiness } from "@/server/services/stats";
 import { poolCounts } from "@/server/services/questions";
+import { freshCatAvailability } from "@/server/services/availability";
 import { TOPICS } from "@/domain/exam/taxonomy";
 
 export async function GET() {
@@ -21,7 +22,7 @@ export async function GET() {
     topics: stats,
     catHistory: freshCatHistory(d, user.id),
     readiness: readiness(d, user.id),
-    coverage: { topicsPracticed: coveredTopics, topicsTotal: TOPICS.length, pool: counts },
+    coverage: { topicsPracticed: coveredTopics, topicsTotal: TOPICS.length, pool: counts, freshCat: freshCatAvailability(d, user.id) },
     attemptsByMode: attempts,
   });
 }

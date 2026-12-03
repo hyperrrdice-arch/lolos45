@@ -1,7 +1,7 @@
 import type Database from "better-sqlite3";
 import { generateDayPlan, type PlanTask } from "@/domain/learning/planner";
 import { topicStats } from "./stats";
-import { poolCounts } from "./questions";
+import { freshCatAvailability } from "./availability";
 import { localDateString } from "@/domain/learning/dates";
 import { newId } from "../auth/password";
 
@@ -20,10 +20,8 @@ export function getProfile(d: Database.Database, userId: string): ProfileRow | n
 }
 
 export function hasFreshCat(d: Database.Database, userId: string): boolean {
-  const counts = poolCounts(d);
-  const exposed = d.prepare("SELECT COUNT(DISTINCT family_id) as n FROM exposures WHERE user_id=?").get(userId) as { n: number };
-  void exposed;
-  return (counts["holdout:TWK"] ?? 0) >= 30 && (counts["holdout:TIU"] ?? 0) >= 35 && (counts["holdout:TKP"] ?? 0) >= 45;
+  // Brief v1.1 F3: angka yang sama dengan lobi CAT & pembuatan CAT.
+  return freshCatAvailability(d, userId).canStart;
 }
 
 /** Ambil rencana hari ini; buat bila belum ada. Tugas selesai tidak pernah ditulis ulang. */
@@ -88,7 +86,10 @@ export function rebuildPlan(d: Database.Database, userId: string, date: string) 
   const completed = d
     .prepare("SELECT COALESCE(SUM(minutes),0) as m FROM plan_tasks WHERE user_id=? AND local_date=? AND status='done'")
     .get(userId, date) as { m: number };
-  const remaining = Math.max(30, profile.daily_minutes - completed.m);
+  // Brief v1.1 F3 (ALR-04): sisa anggaran murni — tidak ada minimum yang
+  // dihidupkan lagi setelah waktu habis. Anggaran habis = tidak ada tugas baru.
+  const remaining = profile.daily_minutes - completed.m;
+  if (remaining <= 0) return readPlan(d, userId, date);
   const stats = topicStats(d, userId);
   const tasks = generateDayPlan({
     startDate: profile.start_date,

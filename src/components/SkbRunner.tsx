@@ -229,8 +229,8 @@ export default function SkbRunner({ attemptId }: { attemptId: string }) {
       )}
 
       <nav className="mt-4 flex flex-wrap items-center gap-2" aria-label="Navigasi soal">
-        <button type="button" className="btn btn-ghost" onClick={() => go(pos - 1)} disabled={pos === 0}>Sebelumnya</button>
-        <div className="flex flex-1 flex-wrap gap-1">
+        <button type="button" className="btn btn-ghost max-sm:order-1" onClick={() => go(pos - 1)} disabled={pos === 0}>Sebelumnya</button>
+        <div className="flex flex-wrap gap-1 sm:flex-1 max-sm:order-4 max-sm:basis-full">
           {meta?.navigator.map((n) => (
             <button
               key={n.position}
@@ -244,8 +244,8 @@ export default function SkbRunner({ attemptId }: { attemptId: string }) {
             </button>
           ))}
         </div>
-        <button type="button" className="btn btn-ghost" onClick={() => go(pos + 1)} disabled={!meta || pos >= meta.navigator.length - 1}>Berikutnya</button>
-        <button type="button" className="btn btn-primary" onClick={submit} disabled={submitting}>
+        <button type="button" className="btn btn-ghost max-sm:order-2" onClick={() => go(pos + 1)} disabled={!meta || pos >= meta.navigator.length - 1}>Berikutnya</button>
+        <button type="button" className="btn btn-primary max-sm:order-3" onClick={submit} disabled={submitting}>
           {submitting ? "Mengirim…" : "Kirim sekarang"}
         </button>
       </nav>

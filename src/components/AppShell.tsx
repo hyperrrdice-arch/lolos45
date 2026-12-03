@@ -19,6 +19,7 @@ const PRIMARY: NavItem[] = [
 
 const LIBRARY: NavItem[] = [
   { href: "/belajar", label: "Materi Belajar", icon: "book" },
+  { href: "/skb", label: "SKB", icon: "target" },
   { href: "/tutor", label: "Tutor", icon: "message" },
 ];
 
